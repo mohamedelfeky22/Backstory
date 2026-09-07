@@ -25,17 +25,21 @@ These are constitutional. Do not work around them; amend the constitution instea
 
 - **No model inside Backstory.** No LLM call, no embedded model, no inference. The agent is the
   only intelligence in the system. Ranking is scored from fixed signals, never reasoned about.
-- **No network requests.** Ever. The only permitted process spawn is the configured local agent.
-  Verifiable by packet capture (AC-14).
+- **No network requests.** Ever. `HttpClient`, `Socket`, `WebClient` and friends are banned at
+  compile time. Verifiable by packet capture (AC-14).
 - **No writes to user source.** Only the agent edits code, under its own approval flow.
-- **No project command execution.** Read-only Git queries and the agent subprocess only — and
-  neither exists yet. **In V1 Week 1, `os/exec` must not be imported anywhere.** Git presence is
-  detected by looking for `.git` on disk, never by running `git`. Enforced by `depguard`.
+  `File.WriteAllText`, `File.Delete` and the rest of the write surface are banned outside tests.
+- **No process execution.** `System.Diagnostics.Process` is banned repository-wide. Git presence
+  is detected by looking for `.git` on disk, never by running `git`. The agent subprocess arrives
+  in Week 4 and will be a deliberate, reviewed exception.
 - **Redaction cannot be switched off.** There is no flag, env var, or build tag that disables
   secret masking. Principle VIII admits no exception, so the codebase offers no bypass to misuse.
 - **No daemon.** Nothing runs when the app is closed. The CLI wrapper lives for one command.
 - **No V2 shaping V1.** No daemon hooks, collector interfaces, grouping engine, ring buffer,
   adapter contracts, or MCP surface. See Build Spec §2 and §14.
+
+All four API bans are enforced by `Microsoft.CodeAnalysis.BannedApiAnalyzers` via
+`BannedSymbols.txt`, promoted to build errors. A violation fails the build, not a review.
 
 ## Naming (normative)
 
@@ -59,133 +63,149 @@ as visible masked chips — never silently dropped.
 
 ## Stack
 
-Two languages, easily confused — keep them straight:
+Two roles, one language — keep the roles straight even so:
 
 - **Reference language = C# / .NET.** What Backstory *parses*. Full stack-trace parsing and frame
   resolution. Everything else falls back to the generic `path:line` parser.
-- **Implementation language = Go.** What Backstory *is written in*.
+- **Implementation language = C# / .NET 10.** What Backstory *is written in*, compiled with
+  **Native AOT**.
 
-Shell is a Go binary serving a local HTTP server with a browser SPA. **Not Tauri** — its host is
-Rust, so a Go core would mean a sidecar and two binaries. Desktop app and CLI ship as **one
+That overlap is an asset: Backstory can analyse its own crashes, so it is its own first corpus
+contributor.
+
+Shell is the same binary serving a local HTTP server with a browser SPA. **Not Tauri** — its host
+is Rust, which would mean a second language and a sidecar. Desktop app and CLI ship as **one
 binary** sharing one core.
 
-Storage is SQLite, a single inspectable file. Git access is shell-out to the `git` binary. Three
-screens (Input, Analysis, Solution), dark by default, no modal dialogs in the main flow, analysis
-as one scrollable page rather than tabs.
+Storage is SQLite, a single inspectable file (Week 2). Git access is by reading `.git` on disk.
+Three screens (Input, Analysis, Solution), dark by default, no modal dialogs in the main flow,
+analysis as one scrollable page rather than tabs.
 
-Repository is **closed source**, single private repo. No license or contribution scaffolding.
+Repository is **closed source**, single private repo.
+
+### Native AOT constraints
+
+AOT is what makes .NET satisfy the startup and size budgets that Build Spec §11 doubted. It is
+also restrictive, and these are not suggestions:
+
+- **Serialisation MUST use `System.Text.Json` source generators.** Declare a
+  `JsonSerializerContext` partial class with `[JsonSerializable]` attributes. Reflection-based
+  `JsonSerializer.Serialize<T>(obj)` throws at runtime under AOT.
+- **Regexes SHOULD use `[GeneratedRegex]`.** Source-generated matchers avoid runtime codegen and
+  are faster besides.
+- **No runtime reflection, `Activator.CreateInstance`, or dynamic code generation.** Any package
+  that needs them is incompatible and must not be added.
+- `InvariantGlobalization` is on. Do not depend on culture-specific casing or collation.
 
 ## Architecture
 
-Clean Architecture, Go-flavoured. The part that binds is the **Dependency Rule: dependencies point
-inward.** Inner layers know nothing about outer ones.
+Clean Architecture. The **Dependency Rule — dependencies point inward** — is enforced by the
+compiler here, through the `ProjectReference` graph. Domain cannot reference anything because
+nothing is referenced. There is no linter to configure and no rule to remember.
 
 ```
-cmd/backstory ──► internal/render ──► internal/analyze ──► internal/resolve ──► internal/model
-   delivery          delivery           orchestration          resolver            domain
-                                              │                    │                  ▲
-                                              ├──► internal/parse ─┤                  │
-                                              └──► internal/capture┴──────────────────┘
-                                                   parser tier — pure, no I/O
+Backstory.Cli ──► Backstory.Analysis ──► Backstory.Resolution ──► Backstory.Domain
+   delivery          orchestration            resolver                domain
+                            │                      │                      ▲
+                            └──► Backstory.Parsing ┴──────────────────────┘
+                                    parser — pure, no I/O
 ```
 
-| Layer | Packages | May import | Must never |
+| Layer | Project | References | Must never |
 |---|---|---|---|
-| **Domain** | `internal/model` | nothing in this repo | touch I/O, flags, or formatting |
-| **Parser** | `internal/parse/dotnet`, `internal/parse/generic`, `internal/capture` | `model` | touch the filesystem, network, or clock |
-| **Resolver** | `internal/index`, `internal/resolve`, `internal/source`, `internal/project`, `internal/redact` | `model` | know about CLI flags or output format |
-| **Orchestration** | `internal/analyze` | all inner layers | contain business rules of its own |
-| **Delivery** | `cmd/backstory`, `internal/render` | all inner layers | be imported by anything inner |
+| **Domain** | `Backstory.Domain` | nothing | touch I/O, flags, or formatting |
+| **Parser** | `Backstory.Parsing` | Domain | touch the filesystem, network, or clock |
+| **Resolver** | `Backstory.Resolution` | Domain | know about CLI options or output format |
+| **Orchestration** | `Backstory.Analysis` | Domain, Parsing, Resolution | contain business rules of its own |
+| **Delivery** | `Backstory.Cli` | all of the above | be referenced by anything inner |
 
-**Why `capture` is a parser, not delivery.** Reading bytes from stdin or a file is I/O and belongs
-in `cmd/`. But the input caps are a Principle VIII security control, and if they lived in `cmd/`
-the desktop app would be a second entrypoint that silently bypasses them. So `cmd/` reads raw
-bytes and hands them in; `capture` applies caps, strips ANSI, and classifies — all pure functions
-over a byte slice, callable from any entrypoint and testable without a filesystem.
+**Domain is pure.** Types and invariants, no I/O, no dependencies.
 
-**Domain is pure.** `internal/model` holds types and invariants with zero repo-internal imports and
-no I/O. Everything else depends on it; it depends on nothing.
+**Parsers are pure functions.** Text in, domain out. A parser that opens a file is a bug —
+resolving paths is the resolver's job. This is what makes them testable from a string.
 
-**Parsers are pure functions.** Text in, domain out. A parser that opens a file is a bug — resolving
-paths is the resolver's job. This is what makes them trivially testable from a string.
-
-**Exit codes live only in `cmd/`.** Inner layers return errors; they never call `os.Exit`, never
-print, and never decide what an error means to a user.
+**`Environment.Exit` and console writes live only in `Backstory.Cli`.** Inner layers return values
+and let delivery decide what they mean to a user.
 
 ### Interfaces — read this before adding one
 
-Go interfaces are declared by the **consumer**, at the point of need, and only when there is a
-second implementation or a genuine test seam. Do not add an interface per boundary just because
-Clean Architecture diagrams show one.
-
-**Never create a `Parser` interface, a language registry, or a plugin table.** `analyze` dispatches
-on the captured output's kind with a plain `switch` calling a concrete function. This is
+**Do not add a `IStackTraceParser` interface, a parser registry, or a plugin table.** `Analysis`
+dispatches on the captured output's kind with a plain `switch` calling a concrete method. This is
 constitutional — FR-018 and Principle IX — not a style preference. The abstraction gets designed
 when a second reference language is added, not before.
 
-The **one sanctioned interface** is the path-index seam, so corpus tests can substitute a manifest
-for a filesystem walk. It exists because SC-003 cannot be automated without it. If you find
-yourself adding a second interface, justify it against Principle IX first.
+C# makes it tempting to interface everything for testability. Resist it: the corpus test seam is a
+second **constructor** on the concrete `FileIndex`, not an abstraction. The codebase currently has
+zero interfaces of its own, and that is the target state.
 
 ## Error handling
 
-- **Never discard an error.** No `_ =` on a returned error. `errcheck` runs in CI and must stay clean.
-- **Wrap with context**: `fmt.Errorf("read window %s: %w", path, err)`. Always `%w`, never `%v`, so
-  `errors.Is` and `errors.As` keep working up the stack.
-- Sentinel errors compared with `errors.Is`; typed errors extracted with `errors.As`. Never compare
-  error strings.
-- Error strings are lowercase with no trailing punctuation: `"index build failed"`, not
-  `"Index build failed."`.
-- **No panics in library code.** `panic` is for programmer error at init only. A malformed stack
-  trace is expected input, not an exceptional condition — it returns an unresolved frame with a
-  reason.
-- **Log or return, never both.** In this codebase inner layers return; only `cmd/` reports.
-- **Errors must not carry unredacted secrets.** An error surfacing a connection string defeats
-  Principle VIII as thoroughly as printing one.
-- A frame that cannot be resolved is **not an error** — it is a result carrying an
-  `unresolved_reason`. Reserve errors for things that stop the run.
+- **Exceptions are for the exceptional.** A malformed stack trace is expected input, not an
+  exception — it produces an unresolved frame carrying a reason. Reserve throwing for things that
+  genuinely stop the run.
+- **A frame that cannot be resolved is not an error.** It is a result with an
+  `UnresolvedReason`. This distinction is the whole of Principle VII.
+- **Never swallow.** No empty `catch { }`. Catch the specific exception type you can act on, and
+  let anything else propagate.
+- **Wrap with context when rethrowing**, and always preserve the cause:
+  `throw new AnalysisException($"read window {path}", ex);` — never `throw ex;`, which resets the
+  stack trace of the very product that exists to read stack traces.
+- **Expected failures use `Try`-style methods or a result type**, not exceptions for control flow.
+- **Exceptions must not carry unredacted secrets.** A message surfacing a connection string
+  defeats Principle VIII as thoroughly as printing one.
+- Exit-code mapping happens in `Backstory.Cli` and nowhere else.
 
-## Go style
+## C# style
 
-- **Exported `PascalCase`, unexported `camelCase`.** No underscores, no Hungarian prefixes.
-- **Short, consistent receivers**: `func (f *Frame)`, `func (ix *Index)`, `func (p *parser)`. One or
-  two characters, the same name on every method of a type. Never `this` or `self`.
-- **Acronyms keep their case**: `ID`, `URL`, `JSON`, `HTTP`. So `userID` not `userId`, `parseJSON`
-  not `parseJson`.
-- **Package names** are short, lowercase, singular, no underscores. Never `util`, `common`,
-  `helpers`, `shared` — those are places where unrelated code goes to hide.
-- **Don't stutter**: `index.New()` not `index.NewIndex()`; `model.Frame` not `model.ModelFrame`.
-- Accept interfaces, return concrete types.
-- `context.Context` is the first parameter where used; `error` is the last return value.
-- Zero values should be useful where it costs nothing.
-- **`gofmt` is non-negotiable**; `golangci-lint` must pass clean.
-- Table-driven tests with named subtests, `t.Run(tc.name, ...)`. Test files sit beside the code they
-  exercise.
-- **Determinism is a style rule here, not just a test.** Go randomises map iteration order — sort
-  every collection before rendering. See Principle I.
-- **Wire values are data, not identifiers.** JSON field names and enum strings defined in
-  `contracts/analysis-output.schema.json` are `snake_case` and stay that way. Go struct fields are
-  `PascalCase` carrying `json:"snake_case"` tags. Never "fix" a wire value to match Go naming — the
-  schema is a contract with external consumers, and renaming breaks it silently.
+- **Nullable reference types are enabled** and warnings are errors. A `?` on a type is a claim
+  about the domain, not a formality.
+- **PascalCase** for types, methods, properties, constants, and public fields. **camelCase** for
+  locals and parameters. **`_camelCase`** for private fields.
+- **`I`-prefix** interfaces — on the rare occasion one is justified.
+- Acronyms follow .NET convention: two letters stay upper (`ID`, `IO`), three or more are
+  Pascal (`Json`, `Http`, `Url`). So `ParseJson`, `userId`, `HttpListener`.
+- **`sealed` by default.** Unseal only when something actually derives.
+- **File-scoped namespaces** (`namespace Backstory.Domain;`), one type per file.
+- `var` when the type is obvious from the right-hand side; the explicit type when it is not.
+- Prefer `readonly record struct` and `sealed record` for domain data. Immutability makes the
+  purity rules structural rather than aspirational.
+- Expression-bodied members for one-liners; blocks for anything with a branch.
+- **No `async void`** outside event handlers, of which there are none.
+- **Determinism is a style rule here, not just a test.** Dictionary enumeration order is not
+  guaranteed — sort every collection before rendering. See Principle I.
+- **Wire values are data, not identifiers.** JSON property names and enum strings defined in
+  `contracts/analysis-output.schema.json` are `snake_case` and stay that way; map them with
+  `[JsonPropertyName]`. Never rename a wire value to match C# naming — the schema is a contract.
 
 ## File discipline
 
-**No monolithic files.** One concept per file, and the filename names that concept:
-`frame.go`, `demangle.go`, `remap.go` — not `parser.go` holding everything.
+**No monolithic files.** One type per file, and the filename is the type name:
+`Frame.cs`, `Demangler.cs`, `PathIndex.cs` — not `Parser.cs` holding everything.
 
 - Soft limit ~300 lines, hard limit ~500. Past that, split by responsibility, never by line count.
 - A file whose name you cannot state in one noun is doing too much.
-- No `util.go`, no `helpers.go`, no `misc.go`.
-- Prefer several small packages with clear names over one large package with sections.
+- No `Utils.cs`, `Helpers.cs`, `Common.cs`, `Misc.cs`, or `Extensions.cs` as a dumping ground.
+- Prefer several small projects with clear names over one large project with folders.
 
 ## Budgets
 
 Analysis < 2s on a mid-size repo · cold start to interactive < 2s · idle memory < 200 MB · agent
 kill < 1s · brief within token budget (default 3,000) · first run to paste area < 45s.
 
+Native AOT should put cold start an order of magnitude inside its budget. If it does not, measure
+before optimising — the path index walk dominates.
+
 ## Working here
 
 Build order is Build Spec §13, one demonstrable outcome per week. **Week 3 is a hard checkpoint**:
 if the analysis view is not genuinely useful before any agent is connected, stop and fix the
-analysis rather than proceed to agent integration. AC-1 through AC-15 are the release gate. Test
-parsing against a corpus of real stack traces, not synthetic ones.
+analysis rather than proceed to agent integration. AC-1 through AC-15 are the release gate.
+
+Test parsing against a corpus of **real** stack traces in `testdata/corpus/`, never synthetic ones.
+A parser tested against traces its own author invented only confirms the author's assumptions.
+
+```
+dotnet build                          # compile, Dependency Rule enforced
+dotnet test                           # all gates
+dotnet publish -c Release             # Native AOT single binary
+```

@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Backstory.Analysis/Backstory.Analysis.csproj" />
+    <Project Path="src/Backstory.Cli/Backstory.Cli.csproj" />
+    <Project Path="src/Backstory.Domain/Backstory.Domain.csproj" />
+    <Project Path="src/Backstory.Parsing/Backstory.Parsing.csproj" />
+    <Project Path="src/Backstory.Resolution/Backstory.Resolution.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Backstory.Tests/Backstory.Tests.csproj" />
+  </Folder>
+</Solution>

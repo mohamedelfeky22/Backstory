@@ -1,0 +1,57 @@
+<Project>
+
+  <!--
+    Shared settings for every project.
+
+    The Dependency Rule is enforced by the ProjectReference graph rather than by
+    anything here: Backstory.Domain references nothing, so it cannot reach the
+    filesystem, the parsers, or the renderer. The compiler is the linter.
+
+    What this file adds is the second half of the guarantee - the API bans that
+    make the constitutional prohibitions build errors. See BannedSymbols.txt.
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+
+    <!-- A '?' is a claim about the domain, not a formality. -->
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <WarningsNotAsErrors></WarningsNotAsErrors>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+
+    <!--
+      Native AOT compatibility is checked on every build, not just at publish,
+      so an incompatible pattern fails immediately rather than at release time.
+      Principle III's startup and size budgets depend on AOT working.
+    -->
+    <IsAotCompatible>true</IsAotCompatible>
+    <InvariantGlobalization>true</InvariantGlobalization>
+
+    <Deterministic>true</Deterministic>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <!--
+    Constitutional API bans, promoted to errors.
+
+    RS0030 is the BannedApiAnalyzers diagnostic. Making it an error is the point:
+    a network call or a process spawn must fail the build the way a syntax error
+    does, not wait for someone to notice it in review.
+  -->
+  <PropertyGroup>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+    <WarningsAsErrors>$(WarningsAsErrors);RS0030</WarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(BackstorySkipBans)' != 'true'">
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="4.14.0">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" />
+  </ItemGroup>
+
+</Project>

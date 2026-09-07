@@ -1,19 +1,26 @@
 <!--
 Sync Impact Report
-- Version change: 2.0.0 -> 2.1.0
-- Bump rationale: MINOR. The three deferred decisions of Build Spec Section 15 are resolved and
-  written into the Technology and Data Constraints section as binding, materially expanding
-  guidance. No principle is added, removed, renumbered or relaxed.
-- Modified principles:
-  * IX. Strict V1 Scope Discipline — the reference language is now named concretely (C#/.NET)
-    rather than referred to abstractly. The rule itself is unchanged.
+- Version change: 2.1.0 -> 3.0.0
+- Bump rationale: MAJOR. The implementation language is changed from Go to C# / .NET with Native
+  AOT. No principle is altered, but this reverses a binding technology decision that the entire
+  Week 1 implementation was written against, and every artefact produced under v2.1.0 naming a
+  Go layout is invalidated. Backward-incompatible in the plainest sense: the previous codebase
+  does not survive the amendment.
+- Modified principles: none. All nine are unchanged in wording and numbering, which is the point
+  worth noting — the principles were written to be independent of the stack, and the pivot tests
+  that successfully. Purity, read-only access, determinism and the untrusted-content boundary
+  carry over untouched.
+- Modified sections:
+  * Technology and Data Constraints — implementation language is now C# / .NET 10 with Native
+    AOT. Adds the AOT-imposed constraints (source-generated serialisation, no runtime reflection
+    or dynamic code generation).
 - Added sections: none
 - Removed sections: none
-- Resolved TODOs:
-  * TODO(REFERENCE_LANGUAGE) -> C# / .NET, chosen for dogfooding on first-party work.
-  * TODO(BACKEND_LANGUAGE) -> Go core with a local HTTP server and a browser SPA.
-  * TODO(OPEN_SOURCE_DECISION) -> Closed source, single private repository.
 - Deferred TODOs: none
+
+Prior amendment (2.0.0 -> 2.1.0, MINOR): resolved the three deferred decisions of Build Spec
+Section 15 — reference language C#/.NET, implementation language Go, closed source. The second of
+those is what this amendment reverses; the other two stand.
 
 Prior amendment (1.0.0 -> 2.0.0, MAJOR): principles renumbered and split so that the five-step
 workflow, the local-desktop posture, the no-daemon rule and subprocess agent integration each
@@ -166,16 +173,29 @@ mid-size repository, cold start to interactive is under 2 seconds, idle memory s
 and first run reaches a usable paste area in under 45 seconds with no account and no hand-written
 config.
 
-Two distinct languages are fixed, and they MUST NOT be conflated. The **reference language** — the
-language whose stack traces Backstory parses and resolves in full — is **C# / .NET**, chosen so
-the product is dogfooded against real first-party failures from Week 1. The **implementation
-language** — the language Backstory itself is written in — is **Go**.
+The **reference language** — the language whose stack traces Backstory parses and resolves in full
+— is **C# / .NET**. The **implementation language** — the language Backstory itself is written in
+— is also **C# / .NET**, targeting .NET 10 and compiled with **Native AOT**.
 
-The shell is a Go binary serving a local HTTP server with a browser SPA front end, per the second
-option of Build Spec Section 11. Tauri is NOT used: its host process is Rust, so pairing it with a
-Go core would mean two languages and a sidecar binary, which contradicts the single-small-binary
-goal that motivated choosing Go. The desktop app and the CLI wrapper therefore ship as one binary,
-sharing one core, resolving the last open question of Section 15.
+The two roles remain conceptually distinct even though one language now fills both, and confusing
+them still causes real mistakes: *parsing* .NET output is domain work bound by FR-005 through
+FR-007, while *being written in* .NET is an implementation choice. That said, the overlap is a
+genuine asset rather than a coincidence — Backstory can now analyse its own crashes, making the
+product its own first corpus contributor.
+
+Native AOT is not optional decoration; it is what makes this language choice satisfy the
+constraints below. Build Spec Section 11 rejected .NET because it "costs startup time and install
+size", and AOT answers exactly that objection: a single self-contained native binary with no
+runtime install and startup measured in tens of milliseconds. Two consequences bind the code:
+serialisation MUST use `System.Text.Json` source generators rather than reflection, and regular
+expressions SHOULD use `[GeneratedRegex]`. Any dependency requiring runtime reflection or dynamic
+code generation is incompatible and MUST NOT be added.
+
+The shell is that same binary serving a local HTTP server with a browser SPA front end, per the
+second option of Build Spec Section 11. Tauri is NOT used: its host process is Rust, so pairing it
+with a .NET core would mean two languages and a sidecar binary, contradicting the single-binary
+goal. The desktop app and the CLI wrapper ship as one binary sharing one core, resolving the last
+open question of Section 15.
 
 The repository is closed source and private. No license file, contribution guide, or public/private
 split is required in V1.
@@ -215,4 +235,4 @@ justified against Principles II and IX in the change description; unjustified co
 grounds for rejection. A deferred TODO in this document MUST be resolved, and the constitution
 amended, before the work it gates begins.
 
-**Version**: 2.1.0 | **Ratified**: 2026-09-07 | **Last Amended**: 2026-09-07
+**Version**: 3.0.0 | **Ratified**: 2026-09-07 | **Last Amended**: 2026-09-07

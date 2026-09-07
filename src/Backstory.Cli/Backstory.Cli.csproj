@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Delivery layer. The only project that reads options, touches the console, or
+    calls Environment.Exit.
+
+    Native AOT is what makes .NET satisfy the startup and size budgets that Build
+    Spec 11 doubted: a single self-contained native binary, no runtime install,
+    startup in tens of milliseconds rather than hundreds.
+  -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>backstory</AssemblyName>
+    <RootNamespace>Backstory.Cli</RootNamespace>
+
+    <PublishAot>true</PublishAot>
+    <StripSymbols>true</StripSymbols>
+    <InvariantTimezone>true</InvariantTimezone>
+
+    <!-- Trim aggressively; the analysis path uses no reflection. -->
+    <TrimMode>full</TrimMode>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Backstory.Analysis\Backstory.Analysis.csproj" />
+    <ProjectReference Include="..\Backstory.Domain\Backstory.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,137 @@
+using System.Text.RegularExpressions;
+using Backstory.Domain;
+
+namespace Backstory.Resolution;
+
+/// <summary>Masks secrets and keeps a running count of what it withheld.</summary>
+/// <remarks>
+/// One Redactor is used for a whole analysis so the report covers everything
+/// displayed, wherever it came from - error messages, source windows, frame text.
+/// <para>
+/// There is deliberately no way to disable it. Principle VIII admits no exception,
+/// so the type offers no bypass to misuse: no flag, no constructor option, no
+/// property.
+/// </para>
+/// </remarks>
+public sealed partial class Redactor
+{
+    [GeneratedRegex(@"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----", RegexOptions.Singleline)]
+    private static partial Regex PrivateKey();
+
+    [GeneratedRegex(@"\bbearer\s+[A-Za-z0-9\-._~+/]{8,}={0,2}", RegexOptions.IgnoreCase)]
+    private static partial Regex BearerToken();
+
+    [GeneratedRegex(@"\beyJ[A-Za-z0-9_-]{4,}\.eyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]+")]
+    private static partial Regex Jwt();
+
+    [GeneratedRegex(@"\b[a-zA-Z][a-zA-Z0-9+.\-]*://[^\s:/@]+:[^\s:/@]+@")]
+    private static partial Regex UrlCredentials();
+
+    [GeneratedRegex("""\b(?:password|pwd)\s*=\s*[^;\s"']+""", RegexOptions.IgnoreCase)]
+    private static partial Regex ConnectionString();
+
+    [GeneratedRegex(@"\b(?:AKIA|ASIA|AGPA|AIDA)[0-9A-Z]{12,20}\b")]
+    private static partial Regex CloudKey();
+
+    [GeneratedRegex("""\b(?:api[_-]?key|apikey|secret[_-]?key|access[_-]?token)\s*[:=]\s*["']?[A-Za-z0-9\-_]{12,}["']?""", RegexOptions.IgnoreCase)]
+    private static partial Regex ApiKeyAssignment();
+
+    [GeneratedRegex(@"\b(?:sk-[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9\-]{10,})")]
+    private static partial Regex ApiKeyPrefix();
+
+    /// <summary>
+    /// Patterns in application order, most specific first. Ordering matters: a JWT
+    /// inside an Authorization header should be reported as a bearer token, and a
+    /// private key block should be consumed whole before any substring of it matches
+    /// something narrower.
+    /// </summary>
+    private static (RedactionKind Kind, Regex Pattern)[] Patterns =>
+    [
+        (RedactionKind.PrivateKey, PrivateKey()),
+        (RedactionKind.BearerToken, BearerToken()),
+        (RedactionKind.Jwt, Jwt()),
+        (RedactionKind.UrlCredentials, UrlCredentials()),
+        (RedactionKind.ConnectionString, ConnectionString()),
+        (RedactionKind.CloudKey, CloudKey()),
+        (RedactionKind.ApiKey, ApiKeyAssignment()),
+        (RedactionKind.ApiKey, ApiKeyPrefix()),
+    ];
+
+    private readonly Dictionary<string, int> _counts = new(StringComparer.Ordinal);
+
+    /// <summary>Masks every secret in <paramref name="text"/> and records what was masked.</summary>
+    /// <remarks>
+    /// Values are replaced by a visible typed marker such as "[redacted: jwt]", never
+    /// removed. Principle VII requires the developer to be able to see that something
+    /// was withheld - silent removal would leave them reading source that does not
+    /// match what is on disk without knowing why.
+    /// </remarks>
+    public string Text(string text)
+    {
+        if (text.Length == 0)
+        {
+            return text;
+        }
+
+        foreach (var (kind, pattern) in Patterns)
+        {
+            var label = WireName(kind);
+            text = pattern.Replace(text, _ =>
+            {
+                _counts[label] = _counts.GetValueOrDefault(label) + 1;
+                return $"[redacted: {label}]";
+            });
+        }
+
+        return text;
+    }
+
+    /// <summary>Masks a list of source lines.</summary>
+    public IReadOnlyList<SourceLine> Lines(IReadOnlyList<SourceLine> lines)
+    {
+        var masked = new List<SourceLine>(lines.Count);
+
+        foreach (var line in lines)
+        {
+            masked.Add(line with { Text = Text(line.Text) });
+        }
+
+        return masked;
+    }
+
+    /// <summary>Returns what was withheld.</summary>
+    /// <remarks>
+    /// The count is reported even when zero so "nothing was withheld" is an
+    /// affirmative statement rather than an absence the reader has to infer.
+    /// </remarks>
+    public RedactionReport Report()
+    {
+        var total = 0;
+        foreach (var n in _counts.Values)
+        {
+            total += n;
+        }
+
+        // Sorted so the document is byte-identical across runs (FR-026).
+        var ordered = new SortedDictionary<string, int>(_counts, StringComparer.Ordinal);
+
+        return new RedactionReport
+        {
+            Count = total,
+            ByKind = ordered,
+        };
+    }
+
+    /// <summary>The snake_case wire name for a redaction kind.</summary>
+    private static string WireName(RedactionKind kind) => kind switch
+    {
+        RedactionKind.ConnectionString => "connection_string",
+        RedactionKind.BearerToken => "bearer_token",
+        RedactionKind.ApiKey => "api_key",
+        RedactionKind.UrlCredentials => "url_credentials",
+        RedactionKind.PrivateKey => "private_key",
+        RedactionKind.Jwt => "jwt",
+        RedactionKind.CloudKey => "cloud_key",
+        _ => "unknown",
+    };
+}

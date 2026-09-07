@@ -1,0 +1,85 @@
+using System.Globalization;
+using Backstory.Domain;
+
+namespace Backstory.Cli;
+
+/// <summary>Options parsed from the command line.</summary>
+/// <remarks>
+/// Hand-rolled rather than taking a parsing library. The surface is six flags, and a
+/// dependency here would have to be audited for reflection use anyway - Native AOT
+/// tolerates very little of it.
+/// <para>
+/// Note the absence of a flag to disable redaction. Principle VIII admits no
+/// exception, so no bypass is offered. See contracts/cli.md.
+/// </para>
+/// </remarks>
+internal sealed record CommandLineOptions
+{
+    internal string ProjectRoot { get; init; } = ".";
+
+    internal string? InputPath { get; init; }
+
+    internal bool AsJson { get; init; }
+
+    internal int Context { get; init; } = Limits.DefaultContext;
+
+    internal bool ShowVersion { get; init; }
+
+    internal string? Error { get; init; }
+
+    internal static CommandLineOptions Parse(string[] args)
+    {
+        var options = new CommandLineOptions();
+
+        for (var i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--project":
+                    if (++i >= args.Length)
+                    {
+                        return options with { Error = "--project needs a path" };
+                    }
+
+                    options = options with { ProjectRoot = args[i] };
+                    break;
+
+                case "--input":
+                    if (++i >= args.Length)
+                    {
+                        return options with { Error = "--input needs a path" };
+                    }
+
+                    options = options with { InputPath = args[i] };
+                    break;
+
+                case "--context":
+                    if (++i >= args.Length ||
+                        !int.TryParse(args[i], NumberStyles.None, CultureInfo.InvariantCulture, out var context))
+                    {
+                        return options with { Error = "--context needs a positive number" };
+                    }
+
+                    options = options with { Context = context };
+                    break;
+
+                case "--json":
+                    options = options with { AsJson = true };
+                    break;
+
+                case "--version":
+                    options = options with { ShowVersion = true };
+                    break;
+
+                case "--help":
+                case "-h":
+                    return options with { Error = "showing usage" };
+
+                default:
+                    return options with { Error = $"unknown option {args[i]}" };
+            }
+        }
+
+        return options;
+    }
+}

@@ -1,0 +1,15 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Backstory.Domain\Backstory.Domain.csproj" />
+    <ProjectReference Include="..\Backstory.Parsing\Backstory.Parsing.csproj" />
+    <ProjectReference Include="..\Backstory.Resolution\Backstory.Resolution.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>

@@ -14,6 +14,37 @@ and File discipline sections of [`CLAUDE.md`](../../CLAUDE.md). The Dependency R
 mechanically by T004, not left to reviewer memory. Note in particular that **no `Parser` interface
 may be created** — dispatch is a plain `switch` on the captured output's kind (FR-018, Principle IX).
 
+> ## ⚠️ Implementation language pivoted to C# / .NET (2026-09-07)
+>
+> Constitution v3.0.0 replaced Go with C# / .NET 10 + Native AOT. **The file paths in the
+> tasks below name the superseded Go layout and are kept as written for traceability.** The
+> work was completed against this mapping:
+>
+> | Task path (Go) | Actual location (C#) |
+> |---|---|
+> | `internal/model/` | `src/Backstory.Domain/` |
+> | `internal/capture/` | `src/Backstory.Parsing/Capture/` |
+> | `internal/parse/dotnet/` | `src/Backstory.Parsing/DotNet/` |
+> | `internal/parse/generic/` | `src/Backstory.Parsing/Generic/` |
+> | `internal/{index,resolve,source,project,redact}/` | `src/Backstory.Resolution/` |
+> | `internal/analyze/` | `src/Backstory.Analysis/` |
+> | `internal/render/`, `cmd/backstory/` | `src/Backstory.Cli/` |
+> | `internal/corpus/`, all `*_test.go` | `tests/Backstory.Tests/` |
+>
+> Three tasks are satisfied by different mechanisms than their text describes, each of them
+> stricter than the original:
+>
+> - **T004** — the Dependency Rule needs no linter. It is enforced by the compiler through the
+>   `ProjectReference` graph: `Backstory.Domain` references nothing, so it *cannot* reach the
+>   filesystem or the renderer. The API bans (`Process`, `HttpClient`, file writes, clocks) moved
+>   to `BannedSymbols.txt` via `Microsoft.CodeAnalysis.BannedApiAnalyzers`, promoted to errors.
+> - **T005** — the Go file-size script was removed with the Go tree. File discipline is currently
+>   carried by review against CLAUDE.md rather than by a script; re-adding a `.cs` equivalent is
+>   outstanding.
+> - **T021/T072** — the corpus seam is `FileIndex.FromManifest`, a second factory rather than an
+>   interface. The codebase has **zero interfaces of its own**, which satisfies Principle IX more
+>   strictly than the plan required.
+
 **Organization**: Tasks are grouped by user story so each can be implemented and tested
 independently.
 
