@@ -1,0 +1,8 @@
+{
+  "source": "framework-only trace; nothing belongs to the project",
+  "confirmedBy": "human",
+  "kind": "exception",
+  "errorType": "System.InvalidOperationException",
+  "topUserFrame": null,
+  "notes": "Every frame lacks location info. Correct answer is that nothing resolves (SC-008)."
+}

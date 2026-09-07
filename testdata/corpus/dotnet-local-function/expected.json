@@ -1,0 +1,12 @@
+{
+  "source": "tracegen harness, real runtime output captured 2026-09-07",
+  "confirmedBy": "human",
+  "kind": "exception",
+  "errorType": "System.NullReferenceException",
+  "topUserFrame": {
+    "path": "src/Services/OrderService.cs",
+    "line": 18,
+    "symbol": "MyApp.Services.OrderService.Process"
+  },
+  "notes": "Contains a <WithLocal>g__inner|3_0 local-function frame."
+}

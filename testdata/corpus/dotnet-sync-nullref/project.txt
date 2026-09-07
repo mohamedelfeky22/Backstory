@@ -1,0 +1,5 @@
+# Synthetic project tree standing in for the real checkout.
+Program.cs
+src/Services/OrderService.cs
+src/Config/Secrets.cs
+tracegen.csproj

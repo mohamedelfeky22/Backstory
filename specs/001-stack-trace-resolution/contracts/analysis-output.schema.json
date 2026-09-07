@@ -1,0 +1,160 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://backstory.local/schemas/analysis-output-v1.json",
+  "title": "Backstory Analysis Output",
+  "description": "Machine-readable result of `backstory analyze --json`. Stable contract consumed by the Week 1 corpus runner. Versioned by schema_version.",
+  "type": "object",
+  "required": ["schema_version", "project", "kind", "frames", "windows", "redaction", "notices", "resolved_count"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1,
+      "description": "Bumped on any breaking change to this document."
+    },
+    "project": {
+      "type": "object",
+      "required": ["root", "is_git_working_tree", "detected_language", "build_system", "indexed_file_count"],
+      "additionalProperties": false,
+      "properties": {
+        "root": { "type": "string", "description": "Absolute path to the project root." },
+        "is_git_working_tree": { "type": "boolean", "description": "Presence only. No git command is executed in this feature." },
+        "detected_language": { "type": ["string", "null"] },
+        "build_system": { "type": ["string", "null"] },
+        "indexed_file_count": { "type": "integer", "minimum": 0, "description": "Files in the path index. A suspiciously low count signals an over-aggressive skip list." }
+      }
+    },
+    "kind": {
+      "type": "string",
+      "enum": ["exception", "build", "test", "generic"],
+      "description": "Classification of the captured output (FR-004)."
+    },
+    "error": {
+      "$ref": "#/$defs/error",
+      "description": "Absent for output that carries no exception. Not a failure."
+    },
+    "frames": {
+      "type": "array",
+      "description": "Ordered as they appeared in the input (FR-006).",
+      "items": { "$ref": "#/$defs/frame" }
+    },
+    "windows": {
+      "type": "array",
+      "description": "One per resolved user-code frame, subject to the window cap.",
+      "items": { "$ref": "#/$defs/codeWindow" }
+    },
+    "redaction": {
+      "type": "object",
+      "required": ["count", "by_kind"],
+      "additionalProperties": false,
+      "properties": {
+        "count": { "type": "integer", "minimum": 0, "description": "Reported even when zero, so 'nothing withheld' is affirmative." },
+        "by_kind": {
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 0 },
+          "propertyNames": {
+            "enum": ["connection_string", "bearer_token", "api_key", "url_credentials", "private_key", "jwt", "cloud_key"]
+          }
+        }
+      }
+    },
+    "notices": {
+      "type": "array",
+      "description": "Every cap that fired. Caps are never applied silently (R8).",
+      "items": { "$ref": "#/$defs/capNotice" }
+    },
+    "resolved_count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Frames with a non-null resolved_path. Zero means exit code 1."
+    }
+  },
+  "$defs": {
+    "error": {
+      "type": "object",
+      "required": ["type", "message"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "type": "string" },
+        "message": { "type": "string", "description": "Redacted before serialisation." },
+        "inner": { "$ref": "#/$defs/error", "description": "Chained via '--->'. Depth capped at 16." }
+      }
+    },
+    "frame": {
+      "type": "object",
+      "required": ["ordinal", "raw", "symbol", "raw_symbol", "file_ref", "line", "resolved_path", "is_user_code", "unresolved_reason"],
+      "additionalProperties": false,
+      "properties": {
+        "ordinal": { "type": "integer", "minimum": 0 },
+        "raw": { "type": "string", "description": "Original line, verbatim (FR-008)." },
+        "symbol": { "type": "string", "description": "Demangled where compiler-generated (FR-007)." },
+        "raw_symbol": { "type": "string", "description": "Pre-demangling, so demangling stays checkable." },
+        "file_ref": { "type": ["string", "null"], "description": "Path exactly as it appeared in the trace." },
+        "line": { "type": ["integer", "null"], "minimum": 1 },
+        "resolved_path": { "type": ["string", "null"], "description": "Absolute path on this machine." },
+        "is_user_code": { "type": "boolean", "description": "Derived: true iff resolved_path is non-null (R4). Never assigned independently." },
+        "unresolved_reason": {
+          "type": ["string", "null"],
+          "enum": ["no_file_info", "ambiguous", "not_in_project", "file_unreadable", null]
+        }
+      },
+      "allOf": [
+        {
+          "description": "INVARIANT: resolved_path and unresolved_reason are mutually exclusive and jointly exhaustive. Exactly one is set. A frame can never be dropped, nor resolved without an explanation available.",
+          "oneOf": [
+            {
+              "properties": {
+                "resolved_path": { "type": "string" },
+                "unresolved_reason": { "type": "null" },
+                "is_user_code": { "const": true }
+              }
+            },
+            {
+              "properties": {
+                "resolved_path": { "type": "null" },
+                "unresolved_reason": { "type": "string" },
+                "is_user_code": { "const": false }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "codeWindow": {
+      "type": "object",
+      "required": ["frame_ordinal", "path", "start_line", "end_line", "focus_line", "lines", "beyond_eof", "encoding"],
+      "additionalProperties": false,
+      "properties": {
+        "frame_ordinal": { "type": "integer", "minimum": 0 },
+        "path": { "type": "string", "description": "On-disk casing preserved, not the case-folded index form." },
+        "start_line": { "type": "integer", "minimum": 1 },
+        "end_line": { "type": "integer", "minimum": 1 },
+        "focus_line": { "type": "integer", "minimum": 1, "description": "The failing line (FR-016)." },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["number", "text"],
+            "additionalProperties": false,
+            "properties": {
+              "number": { "type": "integer", "minimum": 1 },
+              "text": { "type": "string", "description": "Redacted before serialisation." }
+            }
+          }
+        },
+        "beyond_eof": { "type": "boolean", "description": "focus_line exceeds the file length (FR-015)." },
+        "encoding": { "type": "string", "enum": ["utf8", "utf8-bom", "utf16le", "utf16be", "fallback"] }
+      }
+    },
+    "capNotice": {
+      "type": "object",
+      "required": ["cap", "limit", "detail"],
+      "additionalProperties": false,
+      "properties": {
+        "cap": { "type": "string", "enum": ["total_input", "line_length", "frame_count", "window_count", "file_size"] },
+        "limit": { "type": "integer", "minimum": 1 },
+        "detail": { "type": "string" }
+      }
+    }
+  }
+}

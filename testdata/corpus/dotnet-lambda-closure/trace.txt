@@ -1,0 +1,6 @@
+System.NullReferenceException: Object reference not set to an instance of an object.
+   at MyApp.Services.OrderService.Process(Order order) in C:\Users\E14\AppData\Local\Temp\claude\D--FEKY-Projects-Backstory\1a1c8e1b-09a3-4738-b563-ceb2777c8222\scratchpad\tracegen\src\Services\OrderService.cs:line 18
+   at MyApp.Services.OrderService.<>c__DisplayClass4_0.<WithLambda>b__0() in C:\Users\E14\AppData\Local\Temp\claude\D--FEKY-Projects-Backstory\1a1c8e1b-09a3-4738-b563-ceb2777c8222\scratchpad\tracegen\src\Services\OrderService.cs:line 38
+   at MyApp.Services.OrderService.WithLambda(Order order) in C:\Users\E14\AppData\Local\Temp\claude\D--FEKY-Projects-Backstory\1a1c8e1b-09a3-4738-b563-ceb2777c8222\scratchpad\tracegen\src\Services\OrderService.cs:line 39
+   at Program.<>c__DisplayClass0_0.<Main>b__2() in C:\Users\E14\AppData\Local\Temp\claude\D--FEKY-Projects-Backstory\1a1c8e1b-09a3-4738-b563-ceb2777c8222\scratchpad\tracegen\Program.cs:line 14
+   at Program.Run(String name, Func`1 f) in C:\Users\E14\AppData\Local\Temp\claude\D--FEKY-Projects-Backstory\1a1c8e1b-09a3-4738-b563-ceb2777c8222\scratchpad\tracegen\Program.cs:line 25

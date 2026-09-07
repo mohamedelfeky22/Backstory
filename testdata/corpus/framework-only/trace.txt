@@ -1,0 +1,4 @@
+System.InvalidOperationException: Sequence contains no elements
+   at System.Linq.ThrowHelper.ThrowNoElementsException()
+   at System.Linq.Enumerable.First[TSource](IEnumerable`1 source)
+   at Microsoft.Extensions.DependencyInjection.ServiceProvider.GetService(Type serviceType)

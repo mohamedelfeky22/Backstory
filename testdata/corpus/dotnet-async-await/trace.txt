@@ -1,0 +1,4 @@
+System.NullReferenceException: Object reference not set to an instance of an object.
+   at MyApp.Services.OrderService.Process(Order order) in C:\Users\E14\AppData\Local\Temp\claude\D--FEKY-Projects-Backstory\1a1c8e1b-09a3-4738-b563-ceb2777c8222\scratchpad\tracegen\src\Services\OrderService.cs:line 18
+   at MyApp.Services.OrderService.ProcessAsync(Order order) in C:\Users\E14\AppData\Local\Temp\claude\D--FEKY-Projects-Backstory\1a1c8e1b-09a3-4738-b563-ceb2777c8222\scratchpad\tracegen\src\Services\OrderService.cs:line 25
+   at Program.Main() in C:\Users\E14\AppData\Local\Temp\claude\D--FEKY-Projects-Backstory\1a1c8e1b-09a3-4738-b563-ceb2777c8222\scratchpad\tracegen\Program.cs:line 18

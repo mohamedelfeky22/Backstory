@@ -1,0 +1,130 @@
+# golangci-lint configuration for Backstory.
+#
+# This file is not merely style enforcement. Four of the rules below encode
+# constitutional guarantees (see .specify/memory/constitution.md) so that a
+# violation fails the build instead of relying on a reviewer noticing:
+#
+#   no-subprocess   -> Principle VI / FR-025. Backstory executes nothing.
+#   domain-purity   -> Clean Architecture Dependency Rule. Domain depends on nothing.
+#   parser-purity   -> Parsers are pure functions; text in, domain out.
+#   no-inward-delivery -> Nothing inner may import delivery.
+#
+# Schema targets golangci-lint v2. On v1, `linters.settings` is top-level
+# `linters-settings` and formatters live under `linters`.
+
+version: "2"
+
+run:
+  timeout: 3m
+
+linters:
+  enable:
+    - depguard
+    - errcheck
+    - govet
+    - staticcheck
+    - revive
+    - ineffassign
+    - unused
+
+  settings:
+    errcheck:
+      # Principle VII: a discarded error is a silently wrong answer.
+      check-type-assertions: true
+      check-blank: true
+
+    revive:
+      rules:
+        - name: exported
+        - name: receiver-naming
+        - name: error-strings
+        - name: error-return
+        - name: var-naming
+
+    depguard:
+      rules:
+        # --- Constitutional: Backstory runs no commands -------------------
+        # Principle VI and FR-025. In V1 Week 1 there is no agent and no git
+        # invocation, so os/exec has no legitimate caller anywhere.
+        no-subprocess:
+          list-mode: lax
+          files:
+            - "$all"
+          deny:
+            - pkg: "os/exec"
+              desc: >-
+                Backstory MUST NOT execute project commands (Principle VI, FR-025).
+                Git presence is detected by looking for .git on disk, never by
+                running git. If a future version needs the agent subprocess, that
+                is a constitution amendment, not a lint exception.
+
+        # --- Constitutional: no network ------------------------------------
+        # Principle III and FR-024, verified at runtime by SC-005 but banned
+        # here so it cannot be introduced by accident.
+        no-network:
+          list-mode: lax
+          files:
+            - "$all"
+          deny:
+            - pkg: "net/http"
+              desc: "Principle III: Backstory MUST NOT make any network request."
+            - pkg: "net"
+              desc: "Principle III: Backstory MUST NOT make any network request."
+
+        # --- Dependency Rule: domain is pure -------------------------------
+        domain-purity:
+          list-mode: lax
+          files:
+            - "**/internal/model/**"
+          deny:
+            - pkg: "github.com/mohamedelfeky22/Backstory/internal"
+              desc: "Domain must not import any other internal package."
+            - pkg: "os"
+              desc: "Domain holds types and invariants only. No I/O."
+            - pkg: "path/filepath"
+              desc: "Domain must not know about filesystems."
+
+        # --- Dependency Rule: parser tier is pure --------------------------
+        # capture lives in this tier: cmd/ reads the bytes, capture transforms
+        # them. Keeping capture pure keeps the FR-027 caps inside the pipeline
+        # where every entrypoint inherits them.
+        parser-purity:
+          list-mode: lax
+          files:
+            - "**/internal/parse/**"
+            - "**/internal/capture/**"
+          deny:
+            - pkg: "os"
+              desc: "Parsers are pure: text in, domain out. File access belongs to the resolver tier."
+            - pkg: "path/filepath"
+              desc: "Parsers must not resolve paths. That is the resolver's job."
+
+        # --- Dependency Rule: nothing inner imports delivery ---------------
+        no-inward-delivery:
+          list-mode: lax
+          files:
+            - "**/internal/model/**"
+            - "**/internal/parse/**"
+            - "**/internal/capture/**"
+            - "**/internal/index/**"
+            - "**/internal/resolve/**"
+            - "**/internal/source/**"
+            - "**/internal/redact/**"
+            - "**/internal/project/**"
+            - "**/internal/analyze/**"
+          deny:
+            - pkg: "github.com/mohamedelfeky22/Backstory/internal/render"
+              desc: "Delivery must never be imported by anything inner."
+            - pkg: "github.com/mohamedelfeky22/Backstory/cmd"
+              desc: "Delivery must never be imported by anything inner."
+
+  exclusions:
+    rules:
+      # Test files may reach for the filesystem to build fixtures.
+      - path: _test\.go
+        linters:
+          - depguard
+
+formatters:
+  enable:
+    - gofmt
