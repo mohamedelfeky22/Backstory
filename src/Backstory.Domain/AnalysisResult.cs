@@ -20,7 +20,9 @@ public sealed record AnalysisResult
     [JsonPropertyName("kind")]
     public required CaptureKind Kind { get; init; }
 
+    /// <summary>Absent for output carrying no exception; the schema allows omission.</summary>
     [JsonPropertyName("error")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CapturedError? Error { get; init; }
 
     [JsonPropertyName("frames")]

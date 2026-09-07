@@ -17,9 +17,18 @@ internal static partial class FrameLineParser
     /// The separator word and the "line" keyword come from framework resource
     /// strings and are translated on a localised runtime, so neither is matched
     /// literally. What anchors the match is structural: a closing parenthesis, then
-    /// a path, then a colon, then digits at end of line.
+    /// a path ending in a file extension, then a colon, then digits at end of line.
+    /// <para>
+    /// Two details are load-bearing. The path group is greedy and must end in an
+    /// extension, and the keyword between the colon and the digits may not contain a
+    /// path separator. An earlier lazy form matched the drive letter alone on short
+    /// Windows paths: "C:uild\src\Huge.cs:line 3" let the keyword span
+    /// "uild\src\Huge.cs:line " and captured a file reference of just "C". It
+    /// only stayed hidden because every path under test was long enough to overflow
+    /// the keyword's length bound.
+    /// </para>
     /// </summary>
-    [GeneratedRegex(@"\)\s+\S+\s+(.+?):\s*\D{0,24}(\d+)\s*$")]
+    [GeneratedRegex(@"\)\s+\S+\s+(.+\.[A-Za-z0-9]+):\s*[^\d/\\]{0,24}(\d+)\s*$")]
     private static partial Regex Location();
 
     /// <summary>

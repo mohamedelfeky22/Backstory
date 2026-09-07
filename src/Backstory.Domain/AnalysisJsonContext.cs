@@ -14,10 +14,16 @@ namespace Backstory.Domain;
 /// WriteIndented is on because the JSON document is read by humans debugging the
 /// corpus as often as by the corpus runner itself.
 /// </para>
+/// <para>
+/// Nulls are deliberately NOT dropped globally. The schema marks file_ref, line,
+/// resolved_path and unresolved_reason as required on every frame, so an unresolved
+/// frame must carry them as explicit nulls. Omitting them would make an unresolved
+/// frame indistinguishable from a malformed one - precisely the silent gap the frame
+/// invariant exists to prevent. Only the two genuinely optional fields opt out
+/// individually.
+/// </para>
 /// </remarks>
-[JsonSourceGenerationOptions(
-    WriteIndented = true,
-    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+[JsonSourceGenerationOptions(WriteIndented = true)]
 [JsonSerializable(typeof(AnalysisResult))]
 public sealed partial class AnalysisJsonContext : JsonSerializerContext
 {

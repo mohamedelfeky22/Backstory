@@ -37,11 +37,11 @@ public static class AnalysisPipeline
         // it is a display path like any other and must be masked (FR-022).
         frames = MaskFrameText(redactor, frames);
 
-        var (windows, demoted) = ReadWindows(redactor, frames, options.Context);
+        var (windows, demoted, sourceNotices) = ReadWindows(redactor, frames, options.Context);
         frames = demoted;
 
         var notices = new List<CapNotice>(captured.CapsApplied);
-        AddWindowNotice(notices, frames, windows.Count);
+        notices.AddRange(sourceNotices);
         if (parsed.Truncated)
         {
             notices.Add(new CapNotice
@@ -103,62 +103,79 @@ public static class AnalysisPipeline
     /// keeps the frame invariant true and the accounting honest.
     /// </para>
     /// </remarks>
-    private static (IReadOnlyList<CodeWindow> Windows, IReadOnlyList<Frame> Frames) ReadWindows(
+    private static (IReadOnlyList<CodeWindow> Windows, IReadOnlyList<Frame> Frames, List<CapNotice> Notices) ReadWindows(
         Redactor redactor, IReadOnlyList<Frame> frames, int context)
     {
         var windows = new List<CodeWindow>();
         var updated = new List<Frame>(frames.Count);
+        var notices = new List<CapNotice>();
+        var oversize = 0;
+        var capped = 0;
 
         foreach (var frame in frames)
         {
-            if (!frame.Resolved || frame.Line is null || windows.Count >= Limits.WindowCount)
+            if (!frame.Resolved || frame.Line is null)
             {
                 updated.Add(frame);
                 continue;
             }
 
-            var window = SourceReader.TryRead(frame.ResolvedPath!, frame.Line.Value, context);
-            if (window is null)
+            if (windows.Count >= Limits.WindowCount)
             {
-                updated.Add(frame.AsUnresolved(UnresolvedReason.FileUnreadable));
+                // Skipped by the window cap specifically, which is a different fact
+                // from a file being too large to render.
+                capped++;
+                updated.Add(frame);
                 continue;
             }
 
-            windows.Add(window with
+            var (window, outcome) = SourceReader.TryRead(frame.ResolvedPath!, frame.Line.Value, context);
+
+            switch (outcome)
+            {
+                case SourceReadOutcome.TooLarge:
+                    // The path and line are still true and still useful, so the frame
+                    // stays resolved. Only the source window is withheld, and FR-027
+                    // requires saying so rather than leaving a silent hole.
+                    oversize++;
+                    updated.Add(frame);
+                    continue;
+
+                case SourceReadOutcome.Unreadable:
+                    updated.Add(frame.AsUnresolved(UnresolvedReason.FileUnreadable));
+                    continue;
+            }
+
+            windows.Add(window! with
             {
                 FrameOrdinal = frame.Ordinal,
-                Lines = redactor.Lines(window.Lines),
+                Lines = redactor.Lines(window!.Lines),
             });
 
             updated.Add(frame);
         }
 
-        return (windows, updated);
-    }
-
-    /// <summary>Reports the window cap when it fires.</summary>
-    private static void AddWindowNotice(List<CapNotice> notices, IReadOnlyList<Frame> frames, int shown)
-    {
-        var eligible = 0;
-        foreach (var frame in frames)
+        if (capped > 0)
         {
-            if (frame.Resolved && frame.Line is not null)
+            notices.Add(new CapNotice
             {
-                eligible++;
-            }
+                Cap = CapKind.WindowCount,
+                Limit = Limits.WindowCount,
+                Detail = $"source shown for the first {windows.Count} frames; {capped} further resolved frame(s) were not rendered",
+            });
         }
 
-        if (eligible <= shown)
+        if (oversize > 0)
         {
-            return;
+            notices.Add(new CapNotice
+            {
+                Cap = CapKind.FileSize,
+                Limit = Limits.FileSizeBytes,
+                Detail = $"source withheld for {oversize} frame(s) in files larger than {Limits.FileSizeBytes / (1024 * 1024)} MB",
+            });
         }
 
-        notices.Add(new CapNotice
-        {
-            Cap = CapKind.WindowCount,
-            Limit = Limits.WindowCount,
-            Detail = $"source shown for the first {shown} of {eligible} resolved frames",
-        });
+        return (windows, updated, notices);
     }
 
     /// <summary>Masks an error chain, respecting the depth cap.</summary>

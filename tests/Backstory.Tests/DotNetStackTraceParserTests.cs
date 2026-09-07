@@ -106,4 +106,31 @@ public sealed class DotNetStackTraceParserTests
         Assert.Equal(2, outcome.Frames.Count);
         Assert.Equal(18, outcome.Frames[0].Line);
     }
+
+    /// <summary>
+    /// Regression: a short Windows path once captured only the drive letter.
+    /// </summary>
+    /// <remarks>
+    /// The location anchor used a lazy path group followed by a bounded run of
+    /// non-digits. On a path like C:\build\src\Huge.cs the group matched "C" and the
+    /// bounded run swallowed the rest, because everything between the drive colon and
+    /// the line number is exactly 24 non-digit characters. Every path under test until
+    /// then was long enough to overflow that bound, so the defect stayed invisible.
+    /// Short paths are ordinary inside CI containers.
+    /// </remarks>
+    [Theory]
+    [InlineData(@"C:\build\src\Huge.cs", 3)]
+    [InlineData(@"C:\a\B.cs", 7)]
+    [InlineData(@"D:\x\y\z\Service.cs", 42)]
+    [InlineData("/src/App.cs", 9)]
+    [InlineData("/a/b.cs", 1)]
+    public void CapturesWholePathOnShortReferences(string path, int line)
+    {
+        var trace = $"System.Exception: x\n   at App.T.M(Order o) in {path}:line {line}";
+
+        var frame = Assert.Single(DotNetStackTraceParser.Parse(trace).Frames);
+
+        Assert.Equal(path, frame.FileRef);
+        Assert.Equal(line, frame.Line);
+    }
 }

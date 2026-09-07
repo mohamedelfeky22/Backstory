@@ -226,7 +226,7 @@ it contains is located and its source shown (quickstart scenario 4).
 - [X] T062 [P] Assert every project file is byte-identical before and after a run by checksum (SC-006) in `internal/analyze/readonly_test.go`
 - [ ] T063 Verify zero network activity under packet capture (SC-005) and record the method in `quickstart.md`
 - [ ] T064 Benchmark full analysis under 2 seconds on a mid-size repository (SC-002) in `internal/analyze/bench_test.go`
-- [ ] T065 [P] Assert redaction cannot be disabled — no flag, environment variable, or build tag bypasses masking, and no such switch exists in the flag set — in `cmd/backstory/main_test.go`
+- [X] T065 [P] Assert redaction cannot be disabled — no flag, environment variable, or build tag bypasses masking, and no such switch exists in the flag set — in `cmd/backstory/main_test.go`
 - [X] T066 [P] Assert credentials in a source window are masked and counted (SC-009) in `internal/redact/redact_test.go`
 - [X] T067 Surface every fired `CapNotice` in both the text and JSON renderers so no cap applies silently, in `internal/render/text.go` and `internal/render/json.go`
 - [X] T068 [P] Write usage and corpus-contribution documentation in `README.md`
@@ -344,3 +344,25 @@ by whoever built US1, since it refines the same output.
 - Synthetic corpus samples are inadmissible. Padding the corpus would make the SC-003 gate confirm
   only that the parser agrees with itself.
 - Commit after each task or logical group. Stop at any checkpoint to validate a story on its own.
+
+---
+
+## Phase 7: Convergence
+
+**Purpose**: Close the gap between the artefacts and the code as it currently stands.
+Appended by `/speckit-converge` on 2026-09-07, assessed against constitution v3.0.0 and the
+C#/.NET implementation.
+
+- [X] T074 **CRITICAL** Emit a `FileSize` CapNotice when a source file exceeds the 5 MB cap, and distinguish "too large to show" from "could not be opened", in `src/Backstory.Resolution/SourceReader.cs` and `src/Backstory.Analysis/AnalysisPipeline.cs` per FR-027 and Constitution VII (contradicts). Four of five caps report themselves; this one truncates the analysis silently and mislabels the frame `file_unreadable`, which is exactly the silent behaviour Principle VII forbids
+- [ ] T075 Add 24 further human-confirmed real .NET traces to `testdata/corpus/`, bringing the corpus to the 30 SC-003 requires, per SC-003 (missing). Synthetic samples remain inadmissible
+- [X] T076 Verify the Native AOT publish end to end — binary produced, size and startup recorded, real-trace run, determinism and redaction through the AOT path — per plan: Native AOT and Constitution v3.0.0 Technology constraints (partial). Requires the MSVC C++ toolchain
+- [ ] T077 Add non-.NET corpus samples (linter, build and test output) to `testdata/corpus/` per SC-004 and T053 (missing). The generic fallback currently has unit tests but no corpus coverage
+- [X] T078 Assert that no flag, environment variable or build tag disables redaction, in `tests/Backstory.Tests/` per Constitution VIII (missing). The guarantee currently rests on the absence of code rather than on a test that would fail if someone added a bypass
+- [ ] T079 Add a benchmark asserting full analysis under 2 seconds on a mid-size repository per SC-002 (missing). The path index walk dominates; measure it before optimising anything else
+- [ ] T080 Record the packet-capture verification method and result for a full session in `quickstart.md` per SC-005 (missing). Partly mitigated already: `BannedSymbols.txt` makes `HttpClient`, `Socket` and `Dns` unreachable at compile time
+- [X] T081 Re-add a file-discipline guard for `.cs` files (500-line hard limit, banned catch-all filenames) in `scripts/` per CLAUDE.md File discipline (missing). The Go script was deleted with the Go tree and nothing replaced it
+- [X] T082 Narrow `BackstorySkipBans` in `tests/Backstory.Tests/Backstory.Tests.csproj` so tests are exempt only from the file-write bans they actually need, not from the network and process bans as well (unrequested). Fixtures must create files; nothing in the test suite needs `HttpClient`
+- [ ] T083 Run the full `quickstart.md` validation, all ten scenarios plus the corpus gate, per T070 (missing)
+
+**Checkpoint**: T074 is a real defect in shipped behaviour and should land first. T075 and T076
+are what decide whether Week 1 can be called done.

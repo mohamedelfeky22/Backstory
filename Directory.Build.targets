@@ -1,0 +1,22 @@
+<Project>
+
+  <!--
+    Selects the banned-API list. Imported after each project body, so
+    BackstoryTestProject has been declared by the time this evaluates.
+
+    Test projects need to create fixture files on disk, so they use a narrowed list
+    rather than being exempted wholesale. The network, process and reflection bans
+    still apply: nothing in the test suite has any business calling HttpClient, and
+    an exemption broader than the need is how a guarantee quietly erodes.
+  -->
+
+  <PropertyGroup>
+    <BackstoryBannedSymbolsFile Condition="'$(BackstoryTestProject)' == 'true'">BannedSymbols.Tests.txt</BackstoryBannedSymbolsFile>
+    <BackstoryBannedSymbolsFile Condition="'$(BackstoryBannedSymbolsFile)' == ''">BannedSymbols.txt</BackstoryBannedSymbolsFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)$(BackstoryBannedSymbolsFile)" />
+  </ItemGroup>
+
+</Project>

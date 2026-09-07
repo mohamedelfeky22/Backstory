@@ -35,6 +35,12 @@ internal sealed record CommandLineOptions
         {
             switch (args[i])
             {
+                // contracts/cli.md specifies "backstory analyze [flags]". V1 has one
+                // operation, so the verb is optional: both forms work, and Week 4 can
+                // add sibling verbs without breaking either.
+                case "analyze" when i == 0:
+                    break;
+
                 case "--project":
                     if (++i >= args.Length)
                     {

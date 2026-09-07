@@ -1,9 +1,9 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <!-- Fixtures must create files on disk, so the production API bans are lifted
-         for tests only. Production projects keep them. -->
-    <BackstorySkipBans>true</BackstorySkipBans>
+    <!-- Fixtures must create files on disk, so tests use a narrowed ban list
+         (BannedSymbols.Tests.txt). Network, process and reflection bans still apply. -->
+    <BackstoryTestProject>true</BackstoryTestProject>
     <IsAotCompatible>false</IsAotCompatible>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -27,6 +27,13 @@
     <ProjectReference Include="..\..\src\Backstory.Parsing\Backstory.Parsing.csproj" />
     <ProjectReference Include="..\..\src\Backstory.Resolution\Backstory.Resolution.csproj" />
     <ProjectReference Include="..\..\src\Backstory.Analysis\Backstory.Analysis.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Referenced so option parsing can be asserted directly: Principle VIII is a
+         guarantee about the command surface, and a guarantee no test can see is one
+         that can be removed without anything noticing. -->
+    <ProjectReference Include="..\..\src\Backstory.Cli\Backstory.Cli.csproj" />
   </ItemGroup>
 
 </Project>

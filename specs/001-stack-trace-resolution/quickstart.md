@@ -7,15 +7,32 @@ criterion in [spec.md](./spec.md); together they are the Week 1 exit check.
 
 ## Prerequisites
 
-- Go 1.22+ on PATH (`go version`)
+- .NET 10 SDK on PATH (`dotnet --version`)
+- For a Native AOT publish only: MSVC C++ build tools (VS 2022 17.8+ or VS 2022 Build Tools
+  with the "Desktop development with C++" workload). Not needed for `dotnet run` or `dotnet test`.
 - A C#/.NET project on disk with a real captured exception from it
 - No network access required — and scenario 5 proves none is used
 
 ## Build
 
 ```bash
-go build -o bin/backstory ./cmd/backstory
-./bin/backstory --version
+dotnet build
+dotnet run --project src/Backstory.Cli -- --version
+
+# Single self-contained native binary (needs the C++ tools above):
+dotnet publish src/Backstory.Cli -c Release -r win-x64
+# -> src/Backstory.Cli/bin/Release/net10.0/win-x64/publish/backstory.exe  (~3 MB)
+
+# Windows note: the ILCompiler shells out to vswhere.exe by bare name. If it is not
+# on PATH the link step fails with a mangled command line naming the *previous*
+# toolchain, which reads like a missing-compiler error and is not one. Fix:
+#   PATH="/c/Program Files (x86)/Microsoft Visual Studio/Installer:$PATH"
+```
+
+Set `BST` to whichever binary you built, so the scenarios below read the same either way:
+
+```bash
+BST=src/Backstory.Cli/bin/Release/net10.0/win-x64/publish/backstory.exe
 ```
 
 ## Scenario 1 — See the source that failed (SC-001, P1)
@@ -23,7 +40,7 @@ go build -o bin/backstory ./cmd/backstory
 The core demo. Everything else supports this.
 
 ```bash
-./bin/backstory analyze --input testdata/corpus/nullref-orderservice/trace.txt \
+$BST analyze --input testdata/corpus/nullref-orderservice/trace.txt \
                         --project /path/to/your/dotnet/project
 ```
 
@@ -40,7 +57,7 @@ The case that decides whether traces from CI and from colleagues are usable at a
 
 ```bash
 # A trace whose frames carry paths from a build agent, not this machine
-./bin/backstory analyze --input testdata/corpus/ci-buildpath/trace.txt --project . --json \
+$BST analyze --input testdata/corpus/ci-buildpath/trace.txt --project . --json \
   | jq '.frames[] | select(.resolved_path != null) | {file_ref, resolved_path}'
 ```
 
@@ -53,7 +70,7 @@ not a convenience.
 ## Scenario 3 — User code separated from framework noise (P2)
 
 ```bash
-./bin/backstory analyze --input testdata/corpus/nullref-orderservice/trace.txt --project . --json \
+$BST analyze --input testdata/corpus/nullref-orderservice/trace.txt --project . --json \
   | jq '{total: (.frames|length), resolved: .resolved_count,
          reasons: [.frames[].unresolved_reason] | group_by(.) | map({(.[0]//"resolved"): length}) | add}'
 ```
@@ -65,7 +82,7 @@ was dropped silently, which the invariant in the schema forbids.
 
 ```bash
 # Output from a language with no dedicated parser
-./bin/backstory analyze --input testdata/corpus/generic-eslint/trace.txt --project .
+$BST analyze --input testdata/corpus/generic-eslint/trace.txt --project .
 ```
 
 **Expect**: exit `0`, with any `path:line` reference located and its source shown. No adapter
@@ -78,7 +95,7 @@ Constitutional. Principle III permits no request at all.
 ```bash
 # Linux/macOS
 sudo tcpdump -i any -w /tmp/backstory.pcap &
-./bin/backstory analyze --input trace.txt --project .
+$BST analyze --input trace.txt --project .
 sudo pkill tcpdump && tcpdump -r /tmp/backstory.pcap | wc -l   # expect 0
 
 # Windows: run under Wireshark filtered to the process, or
@@ -92,7 +109,7 @@ Get-NetTCPConnection -OwningProcess (Get-Process backstory).Id   # expect nothin
 ```bash
 # Before
 find /path/to/project -type f -exec sha256sum {} + | sort > /tmp/before.txt
-./bin/backstory analyze --input trace.txt --project /path/to/project
+$BST analyze --input trace.txt --project /path/to/project
 find /path/to/project -type f -exec sha256sum {} + | sort > /tmp/after.txt
 diff /tmp/before.txt /tmp/after.txt   # expect no output
 ```
@@ -102,8 +119,8 @@ diff /tmp/before.txt /tmp/after.txt   # expect no output
 ## Scenario 7 — Determinism (SC-007)
 
 ```bash
-./bin/backstory analyze --input trace.txt --project . --json > /tmp/run1.json
-./bin/backstory analyze --input trace.txt --project . --json > /tmp/run2.json
+$BST analyze --input trace.txt --project . --json > /tmp/run1.json
+$BST analyze --input trace.txt --project . --json > /tmp/run2.json
 diff /tmp/run1.json /tmp/run2.json   # expect no output
 ```
 
@@ -113,7 +130,7 @@ is a Principle I violation and must be fixed, not tolerated.
 ## Scenario 8 — Nothing resolves (SC-008)
 
 ```bash
-echo "System.Exception: something broke" | ./bin/backstory analyze --project .
+echo "System.Exception: something broke" | $BST analyze --project .
 echo "exit=$?"
 ```
 
@@ -123,7 +140,7 @@ not empty output, not exit `0`.
 ## Scenario 9 — Secrets masked (SC-009)
 
 ```bash
-./bin/backstory analyze --input testdata/corpus/secret-in-source/trace.txt --project . --json \
+$BST analyze --input testdata/corpus/secret-in-source/trace.txt --project . --json \
   | jq '.redaction'
 ```
 
@@ -133,7 +150,7 @@ window — visible, never silently removed (Principle VII).
 ## Scenario 10 — Performance (SC-002)
 
 ```bash
-time ./bin/backstory analyze --input trace.txt --project /path/to/midsize/repo
+time $BST analyze --input trace.txt --project /path/to/midsize/repo
 ```
 
 **Expect**: under 2 seconds. The path index walk dominates; if this misses, measure the walk before
@@ -145,7 +162,7 @@ The one criterion that cannot be checked by hand. Corpus layout is defined in
 [research.md](./research.md) R9 and [data-model.md](./data-model.md).
 
 ```bash
-go test ./internal/... -run TestCorpus -v
+dotnet test --filter FullyQualifiedName~CorpusTests
 ```
 
 **Expect**: at least 30 real samples, at least 95% with the top user-code frame resolved to the

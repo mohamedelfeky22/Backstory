@@ -6,6 +6,9 @@ internal static class TestPaths
     /// <summary>The corpus directory, found by walking up from the test binary.</summary>
     internal static string CorpusRoot { get; } = Find("testdata/corpus");
 
+    /// <summary>The repository root, identified by the solution file beside it.</summary>
+    internal static string RepositoryRoot { get; } = Path.GetDirectoryName(Find("src"))!;
+
     private static string Find(string relative)
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);

@@ -18,10 +18,14 @@ namespace Backstory.Resolution;
 public static class SourceReader
 {
     /// <summary>
-    /// Returns a window around <paramref name="focusLine"/>, or null when the file
-    /// cannot be read at all.
+    /// Returns a window around <paramref name="focusLine"/>, together with why.
     /// </summary>
-    public static CodeWindow? TryRead(string path, int focusLine, int context)
+    /// <remarks>
+    /// A null window is never the whole story. TooLarge and Unreadable are different
+    /// facts and the caller reports them differently: an oversize file keeps its
+    /// resolved path and raises a cap notice, while an unopenable one is demoted.
+    /// </remarks>
+    public static (CodeWindow? Window, SourceReadOutcome Outcome) TryRead(string path, int focusLine, int context)
     {
         if (context <= 0)
         {
@@ -32,16 +36,23 @@ public static class SourceReader
         try
         {
             var info = new FileInfo(path);
-            if (!info.Exists || info.Length > Limits.FileSizeBytes)
+            if (!info.Exists)
             {
-                return null;
+                return (null, SourceReadOutcome.Unreadable);
+            }
+
+            if (info.Length > Limits.FileSizeBytes)
+            {
+                // Resolved perfectly well; simply too large to render. Saying so is
+                // required by FR-027 and is the caller's job.
+                return (null, SourceReadOutcome.TooLarge);
             }
 
             raw = File.ReadAllBytes(path);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return null;
+            return (null, SourceReadOutcome.Unreadable);
         }
 
         var (text, encoding) = Decode(raw);
@@ -54,7 +65,7 @@ public static class SourceReader
             count--;
         }
 
-        return BuildWindow(path, lines, count, focusLine, context, encoding);
+        return (BuildWindow(path, lines, count, focusLine, context, encoding), SourceReadOutcome.Read);
     }
 
     private static CodeWindow BuildWindow(

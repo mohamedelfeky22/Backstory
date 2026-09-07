@@ -1,0 +1,10 @@
+T:System.Diagnostics.Process;Principle VI / FR-025: Backstory MUST NOT execute commands. Tests included.
+T:System.Diagnostics.ProcessStartInfo;Principle VI / FR-025: Backstory MUST NOT execute commands.
+T:System.Net.Http.HttpClient;Principle III / FR-024: no network request, in tests either.
+T:System.Net.Http.HttpMessageHandler;Principle III / FR-024: no network request, in tests either.
+T:System.Net.Sockets.Socket;Principle III / FR-024: no network request, in tests either.
+T:System.Net.Sockets.TcpClient;Principle III / FR-024: no network request, in tests either.
+T:System.Net.WebClient;Principle III / FR-024: no network request, in tests either.
+T:System.Net.WebRequest;Principle III / FR-024: no network request, in tests either.
+T:System.Net.Dns;Principle III / FR-024: no hostname resolution, in tests either.
+T:System.Activator;Native AOT: no runtime type activation.

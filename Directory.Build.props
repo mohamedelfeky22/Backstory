@@ -46,12 +46,23 @@
     <WarningsAsErrors>$(WarningsAsErrors);RS0030</WarningsAsErrors>
   </PropertyGroup>
 
-  <ItemGroup Condition="'$(BackstorySkipBans)' != 'true'">
+  <!--
+    Test projects need to create fixture files on disk, so they use a narrowed ban
+    list rather than being exempted wholesale. The network, process and reflection
+    bans still apply: nothing in the test suite has any business calling HttpClient,
+    and an exemption broader than the need is how guarantees quietly erode.
+  -->
+  <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="4.14.0">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
-    <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" />
   </ItemGroup>
+
+  <!--
+    Which ban list applies is decided in Directory.Build.targets, which is imported
+    after the project body. This file is imported before it, so a project cannot yet
+    have declared whether it is a test project.
+  -->
 
 </Project>

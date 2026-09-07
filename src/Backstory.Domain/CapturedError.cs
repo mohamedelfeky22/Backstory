@@ -19,6 +19,8 @@ public sealed record CapturedError
     [JsonPropertyName("message")]
     public required string Message { get; init; }
 
+    /// <summary>Absent when there is no inner exception; the schema allows omission.</summary>
     [JsonPropertyName("inner")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CapturedError? Inner { get; init; }
 }
