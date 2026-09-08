@@ -1,4 +1,3 @@
-using System.Net;
 using System.Text;
 using System.Text.Json;
 using Backstory.Analysis;
@@ -24,20 +23,17 @@ public sealed class BriefHandler(UiState state)
 {
     private readonly UiState _state = state;
 
-    public void Compose(HttpListenerContext context)
+    /// <param name="raw">The request body, or null when it exceeded the cap.</param>
+    public HandlerResponse Compose(string? raw)
     {
         if (_state.CurrentProjectRoot is not { } root)
         {
-            ResponseWriter.Error(context.Response, 400, "choose a project first.");
-            return;
+            return HandlerResponse.Error(400, "choose a project first.");
         }
-
-        var raw = RequestBody.Read(context.Request);
 
         if (raw is null)
         {
-            ResponseWriter.Error(context.Response, 413, "that is larger than Backstory will read in one go.");
-            return;
+            return HandlerResponse.Error(413, "that is larger than Backstory will read in one go.");
         }
 
         string? text;
@@ -52,25 +48,20 @@ public sealed class BriefHandler(UiState state)
             if (text is null && element.TryGetProperty("case_id", out var id) && id.TryGetInt64(out var caseId))
             {
                 using var store = new CaseStore(_state.StorePath);
-                text = store.FindCaseInput(root, caseId);
+                text = store.History.FindCaseInput(root, caseId);
             }
         }
         catch (JsonException)
         {
-            ResponseWriter.Error(context.Response, 400, "that request was not readable.");
-            return;
+            return HandlerResponse.Error(400, "that request was not readable.");
         }
 
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            ResponseWriter.Error(context.Response, 400, "there was nothing to write a brief about.");
-            return;
-        }
-
-        Write(context, root, text);
+        return string.IsNullOrWhiteSpace(text)
+            ? HandlerResponse.Error(400, "there was nothing to write a brief about.")
+            : Write(root, text);
     }
 
-    private void Write(HttpListenerContext context, string root, string text)
+    private HandlerResponse Write(string root, string text)
     {
         try
         {
@@ -113,11 +104,11 @@ public sealed class BriefHandler(UiState state)
                 body.Append(JsonText.Escape(brief.Reductions[i].Detail));
             }
 
-            ResponseWriter.Json(context.Response, 200, body.Append("]}").ToString());
+            return HandlerResponse.Json(200, body.Append("]}").ToString());
         }
         catch (ProjectRootException ex)
         {
-            ResponseWriter.Error(context.Response, 400, ex.Message);
+            return HandlerResponse.Error(400, ex.Message);
         }
     }
 }

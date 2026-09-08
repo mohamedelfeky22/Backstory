@@ -17,11 +17,21 @@
 
   <ItemGroup>
     <!--
-      The front end ships inside the binary rather than beside it. A loose
-      wwwroot/ would be a second thing to distribute, a second thing to get out
-      of step, and a directory something else could write to.
+      The front end ships inside the binary rather than beside it. A loose wwwroot/
+      would be a second thing to distribute, a second thing to get out of step, and a
+      directory something else could write to.
+
+      Listed a level at a time rather than recursively. RecursiveDir carries a Windows
+      path separator, so a recursive include embeds a nested file under a name with a
+      backslash in it while StaticAssets asks for one with a forward slash — a mismatch
+      that is invisible at build time and serves a blank page at run time. Escaping it
+      away in MSBuild is possible and unreadable; two lines are neither.
+
+      A third directory would need a third line, and UiAssetTests fails loudly until it
+      gets one.
     -->
-    <EmbeddedResource Include="wwwroot\**\*" LogicalName="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="wwwroot\*.*" LogicalName="wwwroot/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="wwwroot\render\*.*" LogicalName="wwwroot/render/%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

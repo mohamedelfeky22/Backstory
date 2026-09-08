@@ -28,18 +28,42 @@ public static class ResponseWriter
         "frame-ancestors 'none'; " +
         "base-uri 'none'";
 
+    /// <summary>The headers every response carries, whether or not it has a body.</summary>
+    /// <remarks>
+    /// Named and applied in one place so that a 204, an error and an asset cannot drift
+    /// apart. A security header present on seven responses out of eight is not a
+    /// security header.
+    /// </remarks>
+    public static readonly IReadOnlyDictionary<string, string> SecurityHeaders =
+        new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["Content-Security-Policy"] = ContentSecurityPolicy,
+            ["X-Content-Type-Options"] = "nosniff",
+            ["Referrer-Policy"] = "no-referrer",
+
+            // The interface holds a developer's source. Nothing about it should outlive
+            // the response in a proxy, a history entry, or a referrer sent anywhere.
+            ["Cache-Control"] = "no-store",
+        };
+
+    /// <summary>Puts a handler's answer on the wire.</summary>
+    public static void Send(HttpListenerResponse response, in HandlerResponse answer)
+    {
+        if (answer.ContentType.Length == 0)
+        {
+            Empty(response, answer.Status);
+            return;
+        }
+
+        Write(response, answer.Status, answer.ContentType, answer.Body);
+    }
+
     public static void Write(HttpListenerResponse response, int status, string contentType, ReadOnlySpan<byte> body)
     {
         response.StatusCode = status;
         response.ContentType = contentType;
 
-        response.Headers["Content-Security-Policy"] = ContentSecurityPolicy;
-        response.Headers["X-Content-Type-Options"] = "nosniff";
-        response.Headers["Referrer-Policy"] = "no-referrer";
-        response.Headers["Cache-Control"] = "no-store";
-
-        // The interface holds a developer's source. Nothing about it should outlive
-        // the response in a proxy, a history entry, or a referrer sent anywhere.
+        Harden(response);
         response.ContentLength64 = body.Length;
 
         try
@@ -57,33 +81,21 @@ public static class ResponseWriter
         }
     }
 
-    public static void Json(HttpListenerResponse response, int status, ReadOnlySpan<byte> utf8Json) =>
-        Write(response, status, "application/json; charset=utf-8", utf8Json);
-
-    public static void Json(HttpListenerResponse response, int status, string json) =>
-        Json(response, status, Encoding.UTF8.GetBytes(json));
-
     public static void Empty(HttpListenerResponse response, int status)
     {
         response.StatusCode = status;
-        response.Headers["Content-Security-Policy"] = ContentSecurityPolicy;
-        response.Headers["X-Content-Type-Options"] = "nosniff";
-        response.Headers["Referrer-Policy"] = "no-referrer";
-        response.Headers["Cache-Control"] = "no-store";
+        Harden(response);
         response.ContentLength64 = 0;
         Close(response);
     }
 
-    /// <summary>
-    /// A failure a developer can act on.
-    /// </summary>
-    /// <remarks>
-    /// A sentence, never a stack trace and never a raw exception message. The product
-    /// exists to read stack traces; producing one of its own on a screen would be both
-    /// unhelpful and a way to leak a path the caller had no business knowing.
-    /// </remarks>
-    public static void Error(HttpListenerResponse response, int status, string sentence) =>
-        Json(response, status, JsonText.Object("error", sentence));
+    private static void Harden(HttpListenerResponse response)
+    {
+        foreach (var (name, value) in SecurityHeaders)
+        {
+            response.Headers[name] = value;
+        }
+    }
 
     private static void Close(HttpListenerResponse response)
     {

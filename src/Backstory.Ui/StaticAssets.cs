@@ -32,8 +32,7 @@ public static class StaticAssets
         ["/render/source.js"] = "wwwroot/render/source.js",
         ["/render/git.js"] = "wwwroot/render/git.js",
         ["/render/diff.js"] = "wwwroot/render/diff.js",
-        ["/vendor/highlight.js"] = "wwwroot/vendor/highlight.js",
-        ["/vendor/highlight.css"] = "wwwroot/vendor/highlight.css",
+        ["/render/highlight.js"] = "wwwroot/render/highlight.js",
     };
 
     /// <summary>Every path the interface may serve. Used by the tests to check they all exist.</summary>

@@ -33,7 +33,7 @@ public sealed class LocalHost : IDisposable
     private const int FirstPort = 7717;
     private const int PortsToTry = 10;
 
-    private readonly HttpListener _listener = new();
+    private readonly HttpListener _listener;
     private readonly CancellationTokenSource _stopping = new();
 
     public int Port { get; }
@@ -45,6 +45,17 @@ public sealed class LocalHost : IDisposable
     /// <summary>The one origin the interface will accept requests from.</summary>
     public string Origin { get; }
 
+    /// <summary>
+    /// Every address this host is listening on. One, and it is loopback.
+    /// </summary>
+    /// <remarks>
+    /// Exposed so a test can say so. The difference between <c>127.0.0.1</c> and
+    /// <c>0.0.0.0</c> is one character and the whole of AC-14: the second would put a
+    /// program that reads a developer's source on every interface of their machine,
+    /// and a code review is exactly the wrong instrument for catching it.
+    /// </remarks>
+    public IReadOnlyList<string> Prefixes { get; } = [];
+
     /// <summary>The address to give the developer.</summary>
     public string Url => Origin + "/";
 
@@ -55,21 +66,33 @@ public sealed class LocalHost : IDisposable
         for (var offset = 0; offset < PortsToTry; offset++)
         {
             var port = FirstPort + offset;
+            var prefix = $"http://127.0.0.1:{port}/";
+
+            // A fresh listener per attempt, and not an economy to reverse: a failed
+            // Start disposes the listener from the inside, so reusing the instance
+            // throws ObjectDisposedException on the next Prefixes call rather than
+            // moving on to the next port. Written the other way the fallback compiles,
+            // reads correctly, and has never once worked — which is what the test that
+            // holds every port found.
+            var listener = new HttpListener();
 
             try
             {
-                _listener.Prefixes.Clear();
-                _listener.Prefixes.Add($"http://127.0.0.1:{port}/");
-                _listener.Start();
-
-                Port = port;
-                Origin = $"http://127.0.0.1:{port}";
-                return;
+                listener.Prefixes.Add(prefix);
+                listener.Start();
             }
-            catch (HttpListenerException)
+            catch (Exception ex) when (ex is HttpListenerException or ObjectDisposedException)
             {
                 // Taken, or refused by the operating system. Try the next.
+                listener.Close();
+                continue;
             }
+
+            _listener = listener;
+            Port = port;
+            Origin = $"http://127.0.0.1:{port}";
+            Prefixes = [prefix];
+            return;
         }
 
         throw new LocalHostException(
@@ -135,7 +158,7 @@ public sealed class LocalHost : IDisposable
             // mid-incident and losing the window would be the second failure of their
             // afternoon. The message is deliberately generic: the exception may carry a
             // path, and the caller may not be the interface.
-            ResponseWriter.Error(context.Response, 500, "the interface could not complete that request.");
+            ResponseWriter.Send(context.Response, HandlerResponse.Error(500, "the interface could not complete that request."));
         }
     }
 

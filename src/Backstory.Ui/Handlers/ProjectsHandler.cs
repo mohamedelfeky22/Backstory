@@ -1,4 +1,3 @@
-using System.Net;
 using System.Text;
 using System.Text.Json;
 using Backstory.Memory;
@@ -16,7 +15,7 @@ public sealed class ProjectsHandler(UiState state)
 {
     private readonly UiState _state = state;
 
-    public void List(HttpListenerContext context)
+    public HandlerResponse List()
     {
         using var store = new CaseStore(_state.StorePath);
 
@@ -26,7 +25,7 @@ public sealed class ProjectsHandler(UiState state)
 
         var first = true;
 
-        foreach (var project in store.ListProjects())
+        foreach (var project in store.History.ListProjects())
         {
             if (!first)
             {
@@ -37,17 +36,15 @@ public sealed class ProjectsHandler(UiState state)
             Append(body, project);
         }
 
-        ResponseWriter.Json(context.Response, 200, body.Append("]}").ToString());
+        return HandlerResponse.Json(200, body.Append("]}").ToString());
     }
 
-    public void Choose(HttpListenerContext context)
+    /// <param name="raw">The request body, or null when it exceeded the cap.</param>
+    public HandlerResponse Choose(string? raw)
     {
-        var raw = RequestBody.Read(context.Request);
-
         if (raw is null)
         {
-            ResponseWriter.Error(context.Response, 400, "that request was not readable.");
-            return;
+            return HandlerResponse.Error(400, "that request was not readable.");
         }
 
         string? root;
@@ -59,14 +56,12 @@ public sealed class ProjectsHandler(UiState state)
         }
         catch (JsonException)
         {
-            ResponseWriter.Error(context.Response, 400, "that request was not readable.");
-            return;
+            return HandlerResponse.Error(400, "that request was not readable.");
         }
 
         if (string.IsNullOrWhiteSpace(root))
         {
-            ResponseWriter.Error(context.Response, 400, "no folder was given.");
-            return;
+            return HandlerResponse.Error(400, "no folder was given.");
         }
 
         try
@@ -82,12 +77,12 @@ public sealed class ProjectsHandler(UiState state)
                 project.DetectedLanguage?.ToString(), project.BuildSystem?.ToString(),
                 project.IsGitWorkingTree, null);
 
-            ResponseWriter.Json(context.Response, 200, body.ToString());
+            return HandlerResponse.Json(200, body.ToString());
         }
         catch (ProjectRootException ex)
         {
             // FR-005: say why, on the same screen, and let another folder be chosen.
-            ResponseWriter.Error(context.Response, 400, ex.Message);
+            return HandlerResponse.Error(400, ex.Message);
         }
     }
 

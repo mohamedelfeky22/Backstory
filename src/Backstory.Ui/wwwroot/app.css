@@ -1,0 +1,334 @@
+/*
+  Dark by default (FR-034). This sits beside a terminal and an editor, and a white
+  rectangle between them is the thing a developer closes.
+
+  One column throughout, because the analysis is one scrollable page and the window is
+  often half a screen wide.
+*/
+
+:root {
+  --bg: #14161a;
+  --panel: #1b1f25;
+  --panel-2: #21262e;
+  --line: #2c333d;
+  --text: #d9dee5;
+  --muted: #8b95a3;
+  --accent: #7cc4ff;
+  --add: #4a9d5f;
+  --add-bg: #16281c;
+  --remove: #c96a6a;
+  --remove-bg: #2a1a1c;
+  --warn: #d9a441;
+  --mono: ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+h1, h2, h3 { font-weight: 600; margin: 0 0 .4rem; }
+h1 { font-size: 1.5rem; }
+h2 { font-size: 1rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+h3 { font-size: .9rem; }
+
+.muted { color: var(--muted); }
+
+/* ---- chrome ---- */
+
+.chrome {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: .6rem 1rem;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+
+.project {
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+  padding: .3rem .7rem;
+}
+
+.project:hover { border-color: var(--accent); }
+
+/* The privacy indicator, visible at all times (FR-028). */
+.privacy {
+  color: var(--add);
+  font-size: .8rem;
+}
+
+.privacy::before {
+  content: "●";
+  margin-right: .35rem;
+}
+
+main { padding: 1.2rem 1rem 5rem; max-width: 62rem; margin: 0 auto; }
+
+/* ---- screen 1 ---- */
+
+.paste {
+  width: 100%;
+  min-height: 40vh;
+  padding: 1rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  font: 13px/1.5 var(--mono);
+  resize: vertical;
+}
+
+.paste:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.detected { color: var(--muted); margin-bottom: .8rem; }
+
+.recent { margin-top: 1.6rem; }
+
+.recent-case {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  width: 100%;
+  padding: .5rem .7rem;
+  margin-bottom: .3rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.recent-case:hover { border-color: var(--accent); }
+.recent-type { flex: 1; font-family: var(--mono); font-size: .85rem; }
+.recent-when, .recent-count { color: var(--muted); font-size: .8rem; }
+
+/* ---- chooser ---- */
+
+.chooser-list { margin-top: .8rem; }
+
+.chooser-row, .choose-here {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  width: 100%;
+  padding: .4rem .7rem;
+  margin-bottom: .2rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.choose-here { border-color: var(--accent); color: var(--accent); margin-bottom: .8rem; }
+.chooser-row:hover { border-color: var(--accent); }
+.chooser-name { flex: 1; font-family: var(--mono); font-size: .85rem; }
+
+/* ---- analysis ---- */
+
+.analysis > * { margin-bottom: 1.6rem; }
+
+.error-type { font-family: var(--mono); color: #ff9d9d; word-break: break-word; }
+.error-message { display: block; font-size: 1.05rem; margin-bottom: .5rem; word-break: break-word; }
+
+.prior {
+  padding: .6rem .8rem;
+  background: var(--panel-2);
+  border-left: 3px solid var(--warn);
+  border-radius: 4px;
+}
+
+.suspect {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin-bottom: .8rem;
+  overflow: hidden;
+}
+
+.suspect > summary {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  padding: .6rem .8rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.suspect-rank {
+  background: var(--panel-2);
+  border-radius: 4px;
+  color: var(--muted);
+  padding: 0 .45rem;
+}
+
+.suspect-symbol { flex: 1; font-family: var(--mono); font-size: .9rem; word-break: break-all; }
+.suspect-score { color: var(--accent); font-variant-numeric: tabular-nums; }
+.suspect-path { color: var(--muted); font-family: var(--mono); font-size: .78rem; padding: 0 .8rem .5rem; word-break: break-all; }
+
+.signals { list-style: none; margin: 0; padding: 0 .8rem .6rem; }
+.signal { display: flex; align-items: baseline; gap: .5rem; padding: .12rem 0; }
+.signal-detail { color: var(--muted); flex: 1; font-size: .82rem; }
+.signal-weight { color: var(--add); font-size: .8rem; font-variant-numeric: tabular-nums; }
+
+.chip {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: .72rem;
+  padding: .05rem .5rem;
+  white-space: nowrap;
+}
+
+/* A redaction you can see. Never a silent gap (FR-029). */
+.chip-redacted {
+  background: #3a2a12;
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+.chip-solved { border-color: var(--add); color: var(--add); }
+
+/* ---- source ---- */
+
+.source {
+  background: #101317;
+  border-top: 1px solid var(--line);
+  font: 12.5px/1.5 var(--mono);
+  overflow-x: auto;
+  padding: .5rem 0;
+}
+
+.source-row { display: flex; white-space: pre; }
+.source-failing { background: #2b2416; }
+
+.source-gutter { color: var(--warn); width: 1.4rem; text-align: center; flex: none; }
+.source-number { color: #4c5563; padding-right: .9rem; text-align: right; width: 3.2rem; flex: none; }
+.source-code { padding-right: 1rem; }
+
+.tok-keyword { color: #7aa2f7; }
+.tok-string  { color: #9ece6a; }
+.tok-comment { color: #5d6674; font-style: italic; }
+.tok-number  { color: #e0af68; }
+
+/* ---- git ---- */
+
+.git-file {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin-bottom: .8rem;
+  padding: .7rem .8rem;
+}
+
+.git-path { color: var(--muted); font-family: var(--mono); font-size: .78rem; font-weight: 400; word-break: break-all; }
+.git-uncommitted { color: var(--warn); font-weight: 600; }
+
+/* Section 7.3: prominent when it exists, because it is often the entire answer. */
+.git-diff-headline {
+  color: var(--warn);
+  font-weight: 600;
+  margin-bottom: .3rem;
+}
+
+.diff {
+  background: #101317;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: 12.5px/1.5 var(--mono);
+  overflow-x: auto;
+  padding: .4rem 0;
+}
+
+.diff-line { padding: 0 .8rem; white-space: pre; }
+.diff-add { background: var(--add-bg); color: #b5e8b5; }
+.diff-remove { background: var(--remove-bg); color: #e8b5b5; }
+.diff-hunk { color: var(--accent); }
+.diff-note, .diff-context { color: var(--muted); }
+
+.commits { list-style: none; margin: .6rem 0 0; padding: 0; }
+.commit { display: flex; gap: .6rem; font-size: .8rem; padding: .1rem 0; }
+.commit-hash { color: var(--accent); font-family: var(--mono); }
+.commit-date { color: var(--muted); }
+.commit-subject { flex: 1; }
+.commit-author { color: var(--muted); }
+
+/* ---- frames, notices, raw ---- */
+
+.frame-list { list-style: none; margin: 0; padding: 0; }
+.frame { display: flex; gap: .7rem; font-size: .82rem; padding: .15rem 0; }
+.frame-symbol { font-family: var(--mono); }
+.frame-path { color: var(--muted); font-family: var(--mono); word-break: break-all; }
+.frame-unresolved { color: var(--muted); font-style: italic; }
+
+.framework-frames { margin-top: .5rem; }
+.framework-frames > summary { color: var(--muted); cursor: pointer; font-size: .82rem; }
+
+.notice-list { color: var(--warn); list-style: none; margin: 0; padding: 0; }
+.notice { font-size: .82rem; padding: .1rem 0; }
+
+.raw > summary { color: var(--muted); cursor: pointer; }
+
+.raw-text {
+  display: block;
+  background: #101317;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: 12.5px/1.5 var(--mono);
+  margin-top: .5rem;
+  max-height: 24rem;
+  overflow: auto;
+  padding: .6rem .8rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.redaction-summary { color: var(--muted); font-size: .82rem; }
+
+/* ---- pinned action ---- */
+
+/* FR-022: reachable from anywhere on the page, without scrolling. */
+.pinned {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+  padding: .7rem 1rem;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+}
+
+.pinned button {
+  background: var(--accent);
+  border: none;
+  border-radius: 6px;
+  color: #0d1117;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  padding: .45rem 1.1rem;
+}
+
+.working, .failure { color: var(--muted); padding: 2rem 0; }
+.failure { color: var(--remove); }

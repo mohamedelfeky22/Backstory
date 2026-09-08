@@ -1,5 +1,3 @@
-using System.Net;
-
 namespace Backstory.Ui;
 
 /// <summary>Why a request was refused, or that it was not.</summary>
@@ -47,19 +45,19 @@ public static class RequestGuard
     /// check still applies to them.
     /// </param>
     public static GuardOutcome Check(
-        HttpListenerRequest request,
+        in RequestFacts request,
         SessionToken token,
         string expectedOrigin,
         string expectedHost,
         string method,
         bool requiresToken)
     {
-        if (!string.Equals(request.HttpMethod, method, StringComparison.Ordinal))
+        if (!string.Equals(request.Method, method, StringComparison.Ordinal))
         {
             return GuardOutcome.WrongMethod;
         }
 
-        var host = request.Headers["Host"];
+        var host = request.Host;
         if (host is null || !string.Equals(host, expectedHost, StringComparison.OrdinalIgnoreCase))
         {
             return GuardOutcome.Refused;
@@ -67,7 +65,7 @@ public static class RequestGuard
 
         // Absent is allowed: a same-origin GET does not carry an Origin header, and
         // neither does a request from a terminal. Present and wrong is not.
-        var origin = request.Headers["Origin"];
+        var origin = request.Origin;
         if (origin is not null && !string.Equals(origin, expectedOrigin, StringComparison.Ordinal))
         {
             return GuardOutcome.Refused;
@@ -75,7 +73,7 @@ public static class RequestGuard
 
         // "none" is a user typing the address; "same-origin" is our own page. Anything
         // else is another site, and the browser is telling us so.
-        var site = request.Headers["Sec-Fetch-Site"];
+        var site = request.SecFetchSite;
         if (site is not null
             && !string.Equals(site, "same-origin", StringComparison.Ordinal)
             && !string.Equals(site, "none", StringComparison.Ordinal))
@@ -83,7 +81,7 @@ public static class RequestGuard
             return GuardOutcome.Refused;
         }
 
-        if (requiresToken && !token.Matches(request.Headers[TokenHeader]))
+        if (requiresToken && !token.Matches(request.Token))
         {
             return GuardOutcome.Refused;
         }

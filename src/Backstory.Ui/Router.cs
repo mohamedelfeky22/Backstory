@@ -3,7 +3,7 @@ using System.Text;
 
 namespace Backstory.Ui;
 
-/// <summary>Path and method to handler.</summary>
+/// <summary>Path and method to handler, and the only place HTTP is spoken.</summary>
 /// <remarks>
 /// A <c>switch</c>, not a framework. There are eight endpoints and Principle IX forbids
 /// growing into the surface a router would pay for; an attribute-scanning registry
@@ -12,6 +12,12 @@ namespace Backstory.Ui;
 /// The guard runs here rather than inside each handler. A check every handler must
 /// remember is a check one handler will eventually forget, and the one that forgets
 /// will be the one added in a hurry.
+/// </para>
+/// <para>
+/// Reading the body and the query string also happens here, so the handlers take plain
+/// values and return a <see cref="HandlerResponse"/>. That is the same rule the inner
+/// layers follow — return a value, let delivery decide what it means — and it is what
+/// lets the handlers be tested at all, since the test project may not open a listener.
 /// </para>
 /// </remarks>
 public sealed class Router(LocalHost host, UiState state)
@@ -38,13 +44,13 @@ public sealed class Router(LocalHost host, UiState state)
         {
             // Guarded before answering, and refused rather than "not found": telling an
             // unauthorised caller which paths exist is telling it something.
-            Guard(context, method, requiresToken: true, () =>
-                ResponseWriter.Error(context.Response, 404, "no such endpoint."));
+            Guard(context, method, requiresToken: true,
+                _ => HandlerResponse.Error(404, "no such endpoint."));
 
             return;
         }
 
-        Guard(context, expected, requiresToken: true, () => handler(context));
+        Guard(context, expected, requiresToken: true, handler);
     }
 
     /// <summary>
@@ -56,29 +62,28 @@ public sealed class Router(LocalHost host, UiState state)
     /// request while another wrote it, and the resulting bug would appear only under
     /// two simultaneous pastes.
     /// </remarks>
-    private (string Method, Action<HttpListenerContext>? Handler) Route(string path, string method) => path switch
+    private (string Method, Func<HttpListenerRequest, HandlerResponse>? Handler) Route(string path, string method) => path switch
     {
         "/api/heartbeat" => ("POST", Heartbeat),
-        "/api/projects" when method == "POST" => ("POST", _state.Projects.Choose),
-        "/api/projects" => ("GET", _state.Projects.List),
-        "/api/browse" => ("GET", _state.Browse.List),
-        "/api/analyze" => ("POST", _state.Analyze.Run),
-        "/api/cases" => ("GET", _state.Cases.List),
-        "/api/brief" => ("POST", _state.Brief.Compose),
-        _ when path.StartsWith("/api/cases/", StringComparison.Ordinal) => ("GET", _state.Cases.One),
+        "/api/projects" when method == "POST" => ("POST", r => _state.Projects.Choose(RequestBody.Read(r))),
+        "/api/projects" => ("GET", _ => _state.Projects.List()),
+        "/api/browse" => ("GET", r => _state.Browse.List(r.QueryString["path"])),
+        "/api/analyze" => ("POST", r => _state.Analyze.Run(RequestBody.Read(r))),
+        "/api/cases" => ("GET", r => _state.Cases.List(r.QueryString["limit"])),
+        "/api/brief" => ("POST", r => _state.Brief.Compose(RequestBody.Read(r))),
+        _ when path.StartsWith("/api/cases/", StringComparison.Ordinal) => ("GET", _ => _state.Cases.One(path)),
         _ => (string.Empty, null),
     };
 
     private void ServeAsset(HttpListenerContext context, string path)
     {
-        Guard(context, "GET", requiresToken: false, () =>
+        Guard(context, "GET", requiresToken: false, _ =>
         {
             var body = StaticAssets.Read(path);
 
             if (body is null)
             {
-                ResponseWriter.Error(context.Response, 404, "no such asset.");
-                return;
+                return HandlerResponse.Error(404, "no such asset.");
             }
 
             // The shell carries the session token to the browser. It is the one place
@@ -88,43 +93,45 @@ public sealed class Router(LocalHost host, UiState state)
                 var html = Encoding.UTF8.GetString(body).Replace(
                     "{{session}}", _host.Token.Value, StringComparison.Ordinal);
 
-                ResponseWriter.Write(context.Response, 200, StaticAssets.ContentType(path), Encoding.UTF8.GetBytes(html));
-                return;
+                body = Encoding.UTF8.GetBytes(html);
             }
 
-            ResponseWriter.Write(context.Response, 200, StaticAssets.ContentType(path), body);
+            return new HandlerResponse
+            {
+                Status = 200,
+                ContentType = StaticAssets.ContentType(path),
+                Body = body,
+            };
         });
     }
 
-    private void Heartbeat(HttpListenerContext context)
+    private HandlerResponse Heartbeat(HttpListenerRequest request)
     {
         _host.Lifetime.Beat();
-        ResponseWriter.Empty(context.Response, 204);
+        return HandlerResponse.Empty(204);
     }
 
-    private void Guard(HttpListenerContext context, string method, bool requiresToken, Action allowed)
+    private void Guard(
+        HttpListenerContext context,
+        string method,
+        bool requiresToken,
+        Func<HttpListenerRequest, HandlerResponse> allowed)
     {
         var outcome = RequestGuard.Check(
-            context.Request,
+            RequestFacts.From(context.Request),
             _host.Token,
             _host.Origin,
             $"127.0.0.1:{_host.Port}",
             method,
             requiresToken);
 
-        switch (outcome)
+        var response = outcome switch
         {
-            case GuardOutcome.Allowed:
-                allowed();
-                break;
+            GuardOutcome.Allowed => allowed(context.Request),
+            GuardOutcome.WrongMethod => HandlerResponse.Error(405, "that endpoint does not accept this method."),
+            _ => HandlerResponse.Error(403, "refused."),
+        };
 
-            case GuardOutcome.WrongMethod:
-                ResponseWriter.Error(context.Response, 405, "that endpoint does not accept this method.");
-                break;
-
-            default:
-                ResponseWriter.Error(context.Response, 403, "refused.");
-                break;
-        }
+        ResponseWriter.Send(context.Response, response);
     }
 }

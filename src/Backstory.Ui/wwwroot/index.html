@@ -1,2 +1,36 @@
 <!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Backstory</title>
+
+<!--
+  The session token, and the only place it appears. The same-origin policy is what
+  keeps it here: another page can address this port but cannot read this document.
+
+  It travels in a meta element rather than an inline script because the
+  Content-Security-Policy forbids inline execution, which is deliberate — it is the
+  third line of defence behind the request guard and textContent.
+-->
+<meta name="backstory-session" content="{{session}}">
+
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+
+<header class="chrome">
+  <button id="project-button" class="project" type="button">Choose a project</button>
+  <span id="privacy" class="privacy" title="Nothing has left this machine.">Local only</span>
+</header>
+
+<main id="screen"></main>
+
+<footer id="pinned" class="pinned" hidden>
+  <button id="copy-brief" type="button">Copy brief</button>
+  <span id="pinned-note" class="muted"></span>
+</footer>
+
+<script type="module" src="/app.js"></script>
+</body>
+</html>

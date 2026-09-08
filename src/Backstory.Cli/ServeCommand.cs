@@ -28,7 +28,7 @@ internal static class ServeCommand
 
         using (var store = new CaseStore(storePath))
         {
-            current = store.ListProjects().FirstOrDefault()?.Root;
+            current = store.History.ListProjects().FirstOrDefault()?.Root;
         }
 
         var state = new UiState(storePath, current);

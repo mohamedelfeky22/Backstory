@@ -1,4 +1,3 @@
-using System.Net;
 using System.Text;
 
 namespace Backstory.Ui.Handlers;
@@ -20,16 +19,19 @@ namespace Backstory.Ui.Handlers;
 public sealed class BrowseHandler
 {
     /// <summary>Enough to choose from, few enough that a huge directory cannot stall the screen.</summary>
-    internal const int MaxEntries = 500;
+    /// <remarks>
+    /// Public so the test that fills a directory past it can name the bound rather than
+    /// restate the number. A cap restated in a test is a cap that quietly stops matching
+    /// the one the code applies.
+    /// </remarks>
+    public const int MaxEntries = 500;
 
-    public void List(HttpListenerContext context)
+    /// <param name="requested">The `path` query value; absent means "show the drives".</param>
+    public HandlerResponse List(string? requested)
     {
-        var requested = context.Request.QueryString["path"];
-
         if (string.IsNullOrWhiteSpace(requested))
         {
-            Roots(context);
-            return;
+            return Roots();
         }
 
         string full;
@@ -40,26 +42,24 @@ public sealed class BrowseHandler
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         {
-            ResponseWriter.Error(context.Response, 400, "that is not a usable path.");
-            return;
+            return HandlerResponse.Error(400, "that is not a usable path.");
         }
 
         if (!Directory.Exists(full))
         {
-            ResponseWriter.Error(context.Response, 404, "there is no folder there.");
-            return;
+            return HandlerResponse.Error(404, "there is no folder there.");
         }
 
         try
         {
-            ResponseWriter.Json(context.Response, 200, Listing(full));
+            return HandlerResponse.Json(200, Listing(full));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // A folder the developer cannot read is an ordinary situation — a system
             // directory, a network share that went away — and not a reason to fail the
             // request they are in the middle of.
-            ResponseWriter.Error(context.Response, 403, "that folder cannot be read.");
+            return HandlerResponse.Error(403, "that folder cannot be read.");
         }
     }
 
@@ -122,7 +122,7 @@ public sealed class BrowseHandler
         }
     }
 
-    private static void Roots(HttpListenerContext context)
+    private static HandlerResponse Roots()
     {
         var body = new StringBuilder("{\"path\":null,\"parent\":null,\"entries\":[");
         var first = true;
@@ -146,6 +146,6 @@ public sealed class BrowseHandler
                 .Append(",\"looks_like_project\":false}");
         }
 
-        ResponseWriter.Json(context.Response, 200, body.Append("],\"truncated\":false}").ToString());
+        return HandlerResponse.Json(200, body.Append("],\"truncated\":false}").ToString());
     }
 }

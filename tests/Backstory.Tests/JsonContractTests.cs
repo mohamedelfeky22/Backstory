@@ -33,9 +33,7 @@ public sealed class JsonContractTests : IDisposable
     private static readonly DateTimeOffset TestClock = new(2026, 9, 8, 12, 0, 0, TimeSpan.Zero);
 
     /// <summary>The contract itself, read from the file the specification ships.</summary>
-    private static readonly JsonSchema Schema = JsonSchema.FromFile(Path.Combine(
-        TestPaths.RepositoryRoot,
-        "specs", "001-stack-trace-resolution", "contracts", "analysis-output.schema.json"));
+    private static readonly JsonSchema Schema = AnalysisSchema.Contract;
 
     private const string MixedTrace = """
         System.NullReferenceException: boom

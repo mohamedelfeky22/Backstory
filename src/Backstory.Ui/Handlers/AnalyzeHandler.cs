@@ -1,5 +1,3 @@
-using System.Net;
-using System.Text;
 using System.Text.Json;
 using Backstory.Analysis;
 using Backstory.Domain;
@@ -24,20 +22,17 @@ public sealed class AnalyzeHandler(UiState state)
 {
     private readonly UiState _state = state;
 
-    public void Run(HttpListenerContext context)
+    /// <param name="body">The request body, or null when it exceeded the cap.</param>
+    public HandlerResponse Run(string? body)
     {
         if (_state.CurrentProjectRoot is not { } root)
         {
-            ResponseWriter.Error(context.Response, 400, "choose a project before analysing anything.");
-            return;
+            return HandlerResponse.Error(400, "choose a project before analysing anything.");
         }
-
-        var body = RequestBody.Read(context.Request);
 
         if (body is null)
         {
-            ResponseWriter.Error(context.Response, 413, "that is larger than Backstory will read in one go.");
-            return;
+            return HandlerResponse.Error(413, "that is larger than Backstory will read in one go.");
         }
 
         string? text;
@@ -49,27 +44,22 @@ public sealed class AnalyzeHandler(UiState state)
         }
         catch (JsonException)
         {
-            ResponseWriter.Error(context.Response, 400, "that request was not readable.");
-            return;
+            return HandlerResponse.Error(400, "that request was not readable.");
         }
 
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            ResponseWriter.Error(context.Response, 400, "there was nothing to analyse.");
-            return;
-        }
-
-        Analyse(context, root, text);
+        return string.IsNullOrWhiteSpace(text)
+            ? HandlerResponse.Error(400, "there was nothing to analyse.")
+            : Analyse(root, text);
     }
 
-    /// <summary>Runs the analysis and writes the document.</summary>
+    /// <summary>Runs the analysis and serialises the document.</summary>
     /// <remarks>
     /// The clock is read here, once, and passed inward as an input — the same rule the
     /// CLI follows, for the same reason. Once per request rather than once per host:
     /// a host that read it at startup would report every recency as of launch, so
     /// "changed 6 minutes ago" would mean six minutes before the window opened.
     /// </remarks>
-    internal void Analyse(HttpListenerContext context, string root, string text)
+    internal HandlerResponse Analyse(string root, string text)
     {
         try
         {
@@ -83,18 +73,15 @@ public sealed class AnalyzeHandler(UiState state)
                 StorePath = _state.StorePath,
             });
 
-            var json = JsonSerializer.SerializeToUtf8Bytes(result, AnalysisJsonContext.Default.AnalysisResult);
-            ResponseWriter.Json(context.Response, 200, json);
+            return HandlerResponse.Json(200, Serialise(result));
         }
         catch (ProjectRootException ex)
         {
-            ResponseWriter.Error(context.Response, 400, ex.Message);
+            return HandlerResponse.Error(400, ex.Message);
         }
     }
 
-    /// <summary>Shared by this handler and the one that reopens a stored case.</summary>
+    /// <summary>The document, exactly as `backstory --json` prints it.</summary>
     internal static byte[] Serialise(AnalysisResult result) =>
         JsonSerializer.SerializeToUtf8Bytes(result, AnalysisJsonContext.Default.AnalysisResult);
-
-    internal static byte[] Utf8(string text) => Encoding.UTF8.GetBytes(text);
 }

@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Net;
 using System.Text;
 using Backstory.Memory;
 
@@ -13,18 +12,17 @@ public sealed class CasesHandler(UiState state)
 
     private readonly UiState _state = state;
 
-    public void List(HttpListenerContext context)
+    /// <param name="requestedLimit">The `limit` query value, if the caller sent one.</param>
+    public HandlerResponse List(string? requestedLimit)
     {
         if (_state.CurrentProjectRoot is not { } root)
         {
-            ResponseWriter.Json(context.Response, 200, "{\"cases\":[]}");
-            return;
+            return HandlerResponse.Json(200, "{\"cases\":[]}");
         }
 
         var limit = DefaultLimit;
 
-        if (int.TryParse(context.Request.QueryString["limit"], NumberStyles.None,
-                CultureInfo.InvariantCulture, out var requested))
+        if (int.TryParse(requestedLimit, NumberStyles.None, CultureInfo.InvariantCulture, out var requested))
         {
             limit = Math.Clamp(requested, 1, MaxLimit);
         }
@@ -34,7 +32,7 @@ public sealed class CasesHandler(UiState state)
         var body = new StringBuilder("{\"cases\":[");
         var first = true;
 
-        foreach (var summary in store.ListRecentCases(root, limit))
+        foreach (var summary in store.History.ListRecentCases(root, limit))
         {
             if (!first)
             {
@@ -54,7 +52,7 @@ public sealed class CasesHandler(UiState state)
                 .Append('}');
         }
 
-        ResponseWriter.Json(context.Response, 200, body.Append("]}").ToString());
+        return HandlerResponse.Json(200, body.Append("]}").ToString());
     }
 
     /// <summary>
@@ -68,35 +66,37 @@ public sealed class CasesHandler(UiState state)
     /// two.
     /// <para>
     /// A case belonging to another project is a 404 rather than a 403, so the caller
-    /// learns nothing about what exists elsewhere.
+    /// learns nothing about what exists elsewhere. The two answers are deliberately
+    /// indistinguishable: "you may not see that" tells a caller it is there.
     /// </para>
     /// </remarks>
-    public void One(HttpListenerContext context)
+    /// <param name="path">The request path, of the form <c>/api/cases/{id}</c>.</param>
+    public HandlerResponse One(string path)
     {
         if (_state.CurrentProjectRoot is not { } root)
         {
-            ResponseWriter.Error(context.Response, 400, "choose a project first.");
-            return;
+            return HandlerResponse.Error(400, "choose a project first.");
         }
 
-        var path = context.Request.Url?.AbsolutePath ?? string.Empty;
-        var tail = path["/api/cases/".Length..];
+        const string prefix = "/api/cases/";
+
+        if (!path.StartsWith(prefix, StringComparison.Ordinal))
+        {
+            return HandlerResponse.Error(404, "no such case.");
+        }
+
+        var tail = path[prefix.Length..];
 
         if (!long.TryParse(tail, NumberStyles.None, CultureInfo.InvariantCulture, out var caseId))
         {
-            ResponseWriter.Error(context.Response, 404, "no such case.");
-            return;
+            return HandlerResponse.Error(404, "no such case.");
         }
 
         using var store = new CaseStore(_state.StorePath);
-        var input = store.FindCaseInput(root, caseId);
+        var input = store.History.FindCaseInput(root, caseId);
 
-        if (input is null)
-        {
-            ResponseWriter.Error(context.Response, 404, "no such case.");
-            return;
-        }
-
-        _state.Analyze.Analyse(context, root, input);
+        return input is null
+            ? HandlerResponse.Error(404, "no such case.")
+            : _state.Analyze.Analyse(root, input);
     }
 }
