@@ -1,4 +1,5 @@
 using Backstory.Domain;
+using Backstory.Git;
 using Backstory.Parsing;
 using Backstory.Parsing.Capture;
 using Backstory.Parsing.DotNet;
@@ -40,6 +41,8 @@ public static class AnalysisPipeline
         var (windows, demoted, sourceNotices) = ReadWindows(redactor, frames, options.Context);
         frames = demoted;
 
+        var gitEvidence = GatherGitEvidence(redactor, project.Root, frames, options);
+
         var notices = new List<CapNotice>(captured.CapsApplied);
         notices.AddRange(sourceNotices);
         if (parsed.Truncated)
@@ -59,10 +62,81 @@ public static class AnalysisPipeline
             Error = MaskError(redactor, parsed.Error),
             Frames = frames,
             Windows = windows,
+            GitEvidence = gitEvidence,
             Notices = notices,
             ResolvedCount = CountResolved(frames),
             Redaction = redactor.Report(),
         };
+    }
+
+    /// <summary>
+    /// Gathers Git evidence for the resolved frames, then redacts it.
+    /// </summary>
+    /// <remarks>
+    /// Commit subjects, author names and diffs are captured text like any other. A
+    /// connection string committed by a colleague is still a connection string, and
+    /// Principle VIII does not stop applying because the text came from a repository
+    /// rather than from a paste.
+    /// </remarks>
+    private static IReadOnlyList<GitEvidence> GatherGitEvidence(
+        Redactor redactor, string projectRoot, IReadOnlyList<Frame> frames, AnalysisOptions options)
+    {
+        if (!options.IncludeGit)
+        {
+            return [];
+        }
+
+        var targets = new List<(string Path, int Line)>();
+        foreach (var frame in frames)
+        {
+            if (frame.Resolved && frame.Line is { } line)
+            {
+                targets.Add((frame.ResolvedPath!, line));
+            }
+        }
+
+        if (targets.Count == 0)
+        {
+            return [];
+        }
+
+        var (evidence, _) = GitEvidenceReader.Read(projectRoot, targets, new GitEvidenceOptions
+        {
+            Now = options.Now,
+            RecencyWindow = options.RecencyWindow,
+        });
+
+        return Redact(redactor, evidence);
+    }
+
+    private static IReadOnlyList<GitEvidence> Redact(Redactor redactor, IReadOnlyList<GitEvidence> evidence)
+    {
+        var masked = new List<GitEvidence>(evidence.Count);
+
+        foreach (var item in evidence)
+        {
+            masked.Add(item with
+            {
+                Attribution = item.Attribution is null ? null : item.Attribution with
+                {
+                    Author = redactor.Text(item.Attribution.Author),
+                    Summary = redactor.Text(item.Attribution.Summary),
+                },
+                RecentCommits = item.RecentCommits
+                    .Select(c => c with
+                    {
+                        Author = redactor.Text(c.Author),
+                        Subject = redactor.Text(c.Subject),
+                    })
+                    .ToList(),
+                WorkingChange = item.WorkingChange is null ? null : item.WorkingChange with
+                {
+                    Diff = redactor.Text(item.WorkingChange.Diff),
+                },
+            });
+        }
+
+        return masked;
     }
 
     /// <summary>Masks secrets in the verbatim text carried by each frame.</summary>

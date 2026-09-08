@@ -4,6 +4,10 @@
     <ProjectReference Include="..\Backstory.Domain\Backstory.Domain.csproj" />
     <ProjectReference Include="..\Backstory.Parsing\Backstory.Parsing.csproj" />
     <ProjectReference Include="..\Backstory.Resolution\Backstory.Resolution.csproj" />
+    <ProjectReference Include="..\Backstory.Ranking\Backstory.Ranking.csproj" />
+    <ProjectReference Include="..\Backstory.Brief\Backstory.Brief.csproj" />
+    <ProjectReference Include="..\Backstory.Git\Backstory.Git.csproj" />
+    <ProjectReference Include="..\Backstory.Memory\Backstory.Memory.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

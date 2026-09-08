@@ -1,0 +1,15 @@
+T:System.Diagnostics.Process;Principle VI: only Backstory.Git may start a process, and only for read-only git queries.
+T:System.Diagnostics.ProcessStartInfo;Principle VI: only Backstory.Git may start a process.
+T:System.Net.Http.HttpClient;Principle III / FR-037: Backstory MUST NOT make any network request.
+T:System.Net.Http.HttpMessageHandler;Principle III / FR-037: Backstory MUST NOT make any network request.
+T:System.Net.Sockets.Socket;Principle III / FR-037: Backstory MUST NOT make any network request.
+T:System.Net.Sockets.TcpClient;Principle III / FR-037: Backstory MUST NOT make any network request.
+T:System.Net.WebClient;Principle III / FR-037: Backstory MUST NOT make any network request.
+T:System.Net.WebRequest;Principle III / FR-037: Backstory MUST NOT make any network request.
+T:System.Net.Dns;Principle III / FR-037: Backstory MUST NOT resolve hostnames.
+M:System.IO.File.Delete(System.String);Principle VI: Backstory MUST NOT delete user files.
+M:System.IO.File.Move(System.String,System.String);Principle VI: Backstory MUST NOT move user files.
+M:System.DateTime.get_Now();Principle I / FR-035: the clock is an input. Only Backstory.Cli may read it.
+M:System.DateTime.get_UtcNow();Principle I / FR-035: the clock is an input. Only Backstory.Cli may read it.
+T:System.Random;Principle I / FR-035: analysis output MUST be deterministic.
+T:System.Activator;Native AOT: no runtime type activation.

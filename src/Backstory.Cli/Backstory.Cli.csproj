@@ -10,6 +10,9 @@
   -->
 
   <PropertyGroup>
+    <!-- Delivery: writes the brief and reads the clock once, passing the instant
+         inward so nothing else needs one. It may not start a process. -->
+    <BackstoryCliProject>true</BackstoryCliProject>
     <OutputType>Exe</OutputType>
     <AssemblyName>backstory</AssemblyName>
     <RootNamespace>Backstory.Cli</RootNamespace>

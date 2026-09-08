@@ -16,6 +16,9 @@ namespace Backstory.Tests;
 /// </remarks>
 public sealed class SourceCapTests : IDisposable
 {
+    /// <summary>A fixed instant, so tests are not at the mercy of the clock.</summary>
+    private static readonly DateTimeOffset TestClock = new(2026, 9, 8, 12, 0, 0, TimeSpan.Zero);
+
     private readonly string _root = Path.Combine(Path.GetTempPath(), "backstory-cap-" + Guid.NewGuid().ToString("N"));
 
     public SourceCapTests() => Directory.CreateDirectory(Path.Combine(_root, "src"));
@@ -35,6 +38,7 @@ public sealed class SourceCapTests : IDisposable
             ProjectRoot = _root,
             Input = $"System.Exception: boom\n   at App.Huge.Go(Order o) in C:\\build\\src\\Huge.cs:line 3",
             Context = 3,
+            Now = TestClock,
         });
 
         // Resolved: we know exactly where it is, and that is worth telling the user.

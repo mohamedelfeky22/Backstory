@@ -38,16 +38,16 @@ and `SC-0xx` refer to **this feature's** spec, not Week 1's.
 **Purpose**: Create the four projects, wire the Dependency Rule, and narrow the three Week 1 bans
 under test.
 
-- [ ] T001 Create `src/Backstory.Ranking` (references `Backstory.Domain` only) and add it to `Backstory.sln`
-- [ ] T002 Create `src/Backstory.Brief` (references `Backstory.Domain` only) and add it to `Backstory.sln`
-- [ ] T003 Create `src/Backstory.Git` (references `Backstory.Domain` only) and add it to `Backstory.sln`
-- [ ] T004 Create `src/Backstory.Memory` (references `Backstory.Domain` only), add `Microsoft.Data.Sqlite`, and add it to `Backstory.sln`
-- [ ] T005 Reference the four new projects from `src/Backstory.Analysis` and `tests/Backstory.Tests`, keeping every arrow pointing inward
-- [ ] T006 Narrow the process ban: permit `System.Diagnostics.Process` in `Backstory.Git` alone via a per-project `BannedSymbols.Git.txt`, selected in `Directory.Build.targets`, leaving the repository-wide ban in force for the other eight projects
-- [ ] T007 Narrow the file-write ban: permit writes in `Backstory.Memory` and `Backstory.Cli` only, by the same mechanism
-- [ ] T008 Narrow the clock ban: permit `DateTime.UtcNow` in `Backstory.Cli` alone, so the analysis is told the time rather than reading it
-- [ ] T009 Assert the narrowing holds, in `tests/Backstory.Tests/BanNarrowingTests.cs`: `Process` appears in exactly one project, clock reads in exactly one, and no `.cs` file outside `Memory`/`Cli` writes a file. **This is the task that keeps T006-T008 from silently widening later**
-- [ ] T010 [P] Verify AOT still publishes with SQLite linked, and record the binary size delta in `quickstart.md`
+- [X] T001 Create `src/Backstory.Ranking` (references `Backstory.Domain` only) and add it to `Backstory.sln`
+- [X] T002 Create `src/Backstory.Brief` (references `Backstory.Domain` only) and add it to `Backstory.sln`
+- [X] T003 Create `src/Backstory.Git` (references `Backstory.Domain` only) and add it to `Backstory.sln`
+- [X] T004 Create `src/Backstory.Memory` (references `Backstory.Domain` only), add `Microsoft.Data.Sqlite`, and add it to `Backstory.sln`
+- [X] T005 Reference the four new projects from `src/Backstory.Analysis` and `tests/Backstory.Tests`, keeping every arrow pointing inward
+- [X] T006 Narrow the process ban: permit `System.Diagnostics.Process` in `Backstory.Git` alone via a per-project `BannedSymbols.Git.txt`, selected in `Directory.Build.targets`, leaving the repository-wide ban in force for the other eight projects
+- [X] T007 Narrow the file-write ban: permit writes in `Backstory.Memory` and `Backstory.Cli` only, by the same mechanism
+- [X] T008 Narrow the clock ban: permit `DateTime.UtcNow` in `Backstory.Cli` alone, so the analysis is told the time rather than reading it
+- [X] T009 Assert the narrowing holds, in `tests/Backstory.Tests/BanNarrowingTests.cs`: `Process` appears in exactly one project, clock reads in exactly one, and no `.cs` file outside `Memory`/`Cli` writes a file. **This is the task that keeps T006-T008 from silently widening later**
+- [X] T010 [P] Verify AOT still publishes with SQLite linked, and record the binary size delta in `quickstart.md`
 
 **Checkpoint**: the solution builds, the Dependency Rule holds, and the bans are narrow and tested.
 
@@ -62,21 +62,21 @@ capability in the product that can touch the developer's repository.
 
 ### Domain types (pure, no logic)
 
-- [ ] T011 [P] Define `GitAvailability`, `LineAttribution`, `CommitSummary`, `WorkingChange`, `GitEvidence` in `src/Backstory.Domain/Git/`, with wire names snake_case per the schema
-- [ ] T012 [P] Define `SignalKind` (closed set, weights 100/50/25 per research R4), `Signal`, `Suspect` in `src/Backstory.Domain/Ranking/`
-- [ ] T013 [P] Define `ErrorSignature`, `PriorOccurrence`, `CaseStatus` in `src/Backstory.Domain/Memory/`
-- [ ] T014 [P] Define `Brief`, `Reduction`, `ReductionKind` in `src/Backstory.Domain/Brief/`
-- [ ] T015 Add `Suspect.Validate()` asserting **score equals the sum of its signals' weights**, and `GitEvidence.Validate()` asserting a non-`available` availability always carries a reason, in `src/Backstory.Domain/`
-- [ ] T016 Extend `AnalysisResult` with `GitEvidence`, `Suspects`, `PriorOccurrence`, and register the new types in `AnalysisJsonContext` — **source-generated, since reflection-based serialisation throws under AOT**
+- [X] T011 [P] Define `GitAvailability`, `LineAttribution`, `CommitSummary`, `WorkingChange`, `GitEvidence` in `src/Backstory.Domain/Git/`, with wire names snake_case per the schema
+- [X] T012 [P] Define `SignalKind` (closed set, weights 100/50/25 per research R4), `Signal`, `Suspect` in `src/Backstory.Domain/Ranking/`
+- [X] T013 [P] Define `ErrorSignature`, `PriorOccurrence`, `CaseStatus` in `src/Backstory.Domain/Memory/`
+- [X] T014 [P] Define `Brief`, `Reduction`, `ReductionKind` in `src/Backstory.Domain/Brief/`
+- [X] T015 Add `Suspect.Validate()` asserting **score equals the sum of its signals' weights**, and `GitEvidence.Validate()` asserting a non-`available` availability always carries a reason, in `src/Backstory.Domain/`
+- [X] T016 Extend `AnalysisResult` with `GitEvidence`, `Suspects`, `PriorOccurrence`, and register the new types in `AnalysisJsonContext` — **source-generated, since reflection-based serialisation throws under AOT**
 
 ### The Git boundary (the highest-stakes code this week)
 
-- [ ] T017 Implement the subprocess runner in `src/Backstory.Git/GitCommand.cs`: argument array never a shell, allowlist of `rev-parse`/`blame`/`log`/`diff`, `--no-pager`, `--` before paths, per-invocation timeout, stdout cap
-- [ ] T018 Set the fixed environment in `src/Backstory.Git/GitCommand.cs`: `GIT_OPTIONAL_LOCKS=0` (stops the index lock — the one way a read command writes), `GIT_CONFIG_NOSYSTEM=1`, `LC_ALL=C`, `TZ=UTC`, hooks disabled
-- [ ] T019 [P] Test the allowlist rejects every write subcommand — `add`, `commit`, `checkout`, `stash`, `reset`, `clean`, `fetch`, `push`, `gc` — in `tests/Backstory.Tests/GitCommandTests.cs`
-- [ ] T020 [P] Test that a path containing a shell metacharacter is passed through safely, in `tests/Backstory.Tests/GitCommandTests.cs`
-- [ ] T021 Build the real-repository test fixture in `tests/Backstory.Tests/GitRepositoryFixture.cs`: creates a temp repo, commits, and can produce uncommitted and staged edits on demand
-- [ ] T022 Detect the work tree and repository root via `rev-parse`, degrading with a named reason, in `src/Backstory.Git/GitProbe.cs`
+- [X] T017 Implement the subprocess runner in `src/Backstory.Git/GitCommand.cs`: argument array never a shell, allowlist of `rev-parse`/`blame`/`log`/`diff`, `--no-pager`, `--` before paths, per-invocation timeout, stdout cap
+- [X] T018 Set the fixed environment in `src/Backstory.Git/GitCommand.cs`: `GIT_OPTIONAL_LOCKS=0` (stops the index lock — the one way a read command writes), `GIT_CONFIG_NOSYSTEM=1`, `LC_ALL=C`, `TZ=UTC`, hooks disabled
+- [X] T019 [P] Test the allowlist rejects every write subcommand — `add`, `commit`, `checkout`, `stash`, `reset`, `clean`, `fetch`, `push`, `gc` — in `tests/Backstory.Tests/GitCommandTests.cs`
+- [X] T020 [P] Test that a path containing a shell metacharacter is passed through safely, in `tests/Backstory.Tests/GitCommandTests.cs`
+- [X] T021 Build the real-repository test fixture in `tests/Backstory.Tests/GitRepositoryFixture.cs`: creates a temp repo, commits, and can produce uncommitted and staged edits on demand
+- [X] T022 Detect the work tree and repository root via `rev-parse`, degrading with a named reason, in `src/Backstory.Git/GitProbe.cs`
 
 **Checkpoint**: Backstory can ask Git questions and provably cannot tell it to do anything.
 
@@ -95,22 +95,22 @@ scenarios 1 and 2).
 
 > Write these first against the real-repository fixture and confirm they fail.
 
-- [ ] T023 [P] [US1] Test line attribution against a real repository, including the uncommitted case where Git reports the all-zero commit, in `tests/Backstory.Tests/GitBlameTests.cs`
-- [ ] T024 [P] [US1] Test recent-commit listing honours the window and orders newest first, in `tests/Backstory.Tests/GitHistoryTests.cs`
-- [ ] T025 [P] [US1] Test `touches_failing_line` is true only when the diff covers the failing line, and **stays true after `git add`** — staged work is still uncommitted, and saying otherwise is wrong exactly when the developer is mid-fix — in `tests/Backstory.Tests/GitDiffTests.cs`
-- [ ] T026 [P] [US1] Test each degradation path names its reason: not a repository, git absent, query failed, timed out, in `tests/Backstory.Tests/GitDegradationTests.cs`
-- [ ] T027 [US1] **Test the repository is byte-identical after a run** (SC-010) — hash `.git` before and after, and assert `HEAD` and `status --porcelain` are unchanged — in `tests/Backstory.Tests/GitReadOnlyTests.cs`
+- [X] T023 [P] [US1] Test line attribution against a real repository, including the uncommitted case where Git reports the all-zero commit, in `tests/Backstory.Tests/GitBlameTests.cs`
+- [X] T024 [P] [US1] Test recent-commit listing honours the window and orders newest first, in `tests/Backstory.Tests/GitHistoryTests.cs`
+- [X] T025 [P] [US1] Test `touches_failing_line` is true only when the diff covers the failing line, and **stays true after `git add`** — staged work is still uncommitted, and saying otherwise is wrong exactly when the developer is mid-fix — in `tests/Backstory.Tests/GitDiffTests.cs`
+- [X] T026 [P] [US1] Test each degradation path names its reason: not a repository, git absent, query failed, timed out, in `tests/Backstory.Tests/GitDegradationTests.cs`
+- [X] T027 [US1] **Test the repository is byte-identical after a run** (SC-010) — hash `.git` before and after, and assert `HEAD` and `status --porcelain` are unchanged — in `tests/Backstory.Tests/GitReadOnlyTests.cs`
 
 ### Implementation for User Story 1
 
-- [ ] T028 [P] [US1] Parse `blame --line-porcelain -L n,n` into `LineAttribution`, in `src/Backstory.Git/BlameReader.cs`
-- [ ] T029 [P] [US1] Read recent commits with `log --since --format` into `CommitSummary`, in `src/Backstory.Git/HistoryReader.cs`
-- [ ] T030 [US1] Read `diff` and `diff --cached` into `WorkingChange`, and determine whether the hunks cover the failing line, in `src/Backstory.Git/WorkingChangeReader.cs`
-- [ ] T031 [US1] Compose per-file evidence and enforce the stage time and size budgets, emitting a notice when either fires, in `src/Backstory.Git/GitEvidenceReader.cs`
-- [ ] T032 [US1] Add the Git stage to the pipeline after resolution, skipped under `--no-git`, in `src/Backstory.Analysis/AnalysisPipeline.cs`
-- [ ] T033 [US1] Redact commit subjects, author names and diffs before they leave the stage — **captured text from a repository is captured text** (FR-029) — in `src/Backstory.Analysis/AnalysisPipeline.cs`
-- [ ] T034 [US1] Render Git evidence in the text output, with the uncommitted diff visually prominent per Build Spec 7.3, in `src/Backstory.Cli/TextRenderer.cs`
-- [ ] T035 [US1] Add `--no-git` and `--since` to the command surface, in `src/Backstory.Cli/CommandLineOptions.cs`
+- [X] T028 [P] [US1] Parse `blame --line-porcelain -L n,n` into `LineAttribution`, in `src/Backstory.Git/BlameReader.cs`
+- [X] T029 [P] [US1] Read recent commits with `log --since --format` into `CommitSummary`, in `src/Backstory.Git/HistoryReader.cs`
+- [X] T030 [US1] Read `diff` and `diff --cached` into `WorkingChange`, and determine whether the hunks cover the failing line, in `src/Backstory.Git/WorkingChangeReader.cs`
+- [X] T031 [US1] Compose per-file evidence and enforce the stage time and size budgets, emitting a notice when either fires, in `src/Backstory.Git/GitEvidenceReader.cs`
+- [X] T032 [US1] Add the Git stage to the pipeline after resolution, skipped under `--no-git`, in `src/Backstory.Analysis/AnalysisPipeline.cs`
+- [X] T033 [US1] Redact commit subjects, author names and diffs before they leave the stage — **captured text from a repository is captured text** (FR-029) — in `src/Backstory.Analysis/AnalysisPipeline.cs`
+- [X] T034 [US1] Render Git evidence in the text output, with the uncommitted diff visually prominent per Build Spec 7.3, in `src/Backstory.Cli/TextRenderer.cs`
+- [X] T035 [US1] Add `--no-git` and `--since` to the command surface, in `src/Backstory.Cli/CommandLineOptions.cs`
 
 **Checkpoint**: the product demo works — paste a trace, see your own failing line and the fact that
 you edited it minutes ago without committing.

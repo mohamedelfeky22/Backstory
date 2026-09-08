@@ -1,16 +1,32 @@
 <Project>
 
   <!--
-    Selects the banned-API list. Imported after each project body, so
-    BackstoryTestProject has been declared by the time this evaluates.
+    Selects the banned-API list per project. Imported after each project body, so the
+    marker properties below have been declared by the time this evaluates.
 
-    Test projects need to create fixture files on disk, so they use a narrowed list
-    rather than being exempted wholesale. The network, process and reflection bans
-    still apply: nothing in the test suite has any business calling HttpClient, and
-    an exemption broader than the need is how a guarantee quietly erodes.
+    Week 1 banned process execution, most file writes, and the clock everywhere,
+    because nothing then needed any of them. Week 2 needs all three, and each ban is
+    NARROWED to the one project that has a reason rather than lifted. The point is
+    that a reviewer asking "what can this program execute?" reads one file, not nine.
+
+    Note this is narrower than the constitution requires, not looser: Principle VI
+    permits read-only Git queries by name, and forbids writing to the user's SOURCE
+    files rather than to Backstory's own directory.
+
+      (default)              full ban list. Eight of eleven projects.
+      BackstoryGitProject    may start a process. Backstory.Git only.
+      BackstoryWriterProject may write files. Backstory.Memory only.
+      BackstoryCliProject    may write files and read the clock. Backstory.Cli only.
+      BackstoryTestProject   narrowed for fixtures. Tests only.
+
+    BanNarrowingTests asserts these stay narrow, because a ban list that widens
+    quietly is worse than no ban list: it reads like a guarantee and is not one.
   -->
 
   <PropertyGroup>
+    <BackstoryBannedSymbolsFile Condition="'$(BackstoryGitProject)' == 'true'">BannedSymbols.Git.txt</BackstoryBannedSymbolsFile>
+    <BackstoryBannedSymbolsFile Condition="'$(BackstoryWriterProject)' == 'true'">BannedSymbols.Writer.txt</BackstoryBannedSymbolsFile>
+    <BackstoryBannedSymbolsFile Condition="'$(BackstoryCliProject)' == 'true'">BannedSymbols.Cli.txt</BackstoryBannedSymbolsFile>
     <BackstoryBannedSymbolsFile Condition="'$(BackstoryTestProject)' == 'true'">BannedSymbols.Tests.txt</BackstoryBannedSymbolsFile>
     <BackstoryBannedSymbolsFile Condition="'$(BackstoryBannedSymbolsFile)' == ''">BannedSymbols.txt</BackstoryBannedSymbolsFile>
   </PropertyGroup>

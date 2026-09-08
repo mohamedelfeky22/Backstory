@@ -31,6 +31,10 @@ public sealed record AnalysisResult
     [JsonPropertyName("windows")]
     public required IReadOnlyList<CodeWindow> Windows { get; init; }
 
+    /// <summary>What Git knows about each implicated file. Empty when Git was skipped.</summary>
+    [JsonPropertyName("git_evidence")]
+    public IReadOnlyList<GitEvidence> GitEvidence { get; init; } = [];
+
     [JsonPropertyName("redaction")]
     public required RedactionReport Redaction { get; init; }
 

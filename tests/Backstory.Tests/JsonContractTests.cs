@@ -16,6 +16,9 @@ namespace Backstory.Tests;
 /// </remarks>
 public sealed class JsonContractTests : IDisposable
 {
+    /// <summary>A fixed instant, so tests are not at the mercy of the clock.</summary>
+    private static readonly DateTimeOffset TestClock = new(2026, 9, 8, 12, 0, 0, TimeSpan.Zero);
+
     private static readonly string[] RequiredFrameFields =
     [
         "ordinal", "raw", "symbol", "raw_symbol",
@@ -57,6 +60,7 @@ public sealed class JsonContractTests : IDisposable
             ProjectRoot = _root,
             Input = input,
             Context = 2,
+            Now = TestClock,
         });
 
         var json = JsonSerializer.Serialize(result, AnalysisJsonContext.Default.AnalysisResult);

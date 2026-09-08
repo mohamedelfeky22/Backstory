@@ -34,6 +34,10 @@
          guarantee about the command surface, and a guarantee no test can see is one
          that can be removed without anything noticing. -->
     <ProjectReference Include="..\..\src\Backstory.Cli\Backstory.Cli.csproj" />
+    <ProjectReference Include="..\..\src\Backstory.Ranking\Backstory.Ranking.csproj" />
+    <ProjectReference Include="..\..\src\Backstory.Brief\Backstory.Brief.csproj" />
+    <ProjectReference Include="..\..\src\Backstory.Git\Backstory.Git.csproj" />
+    <ProjectReference Include="..\..\src\Backstory.Memory\Backstory.Memory.csproj" />
   </ItemGroup>
 
 </Project>

@@ -18,4 +18,23 @@ public sealed record AnalysisOptions
 
     /// <summary>Source lines to show either side of a failing line.</summary>
     public int Context { get; init; } = Limits.DefaultContext;
+
+    /// <summary>
+    /// The instant this analysis is being run at.
+    /// </summary>
+    /// <remarks>
+    /// An input, never a clock read. Two Section 5.1 signals are time-relative, so the
+    /// analysis cannot be a pure function of the project and the trace alone. Passing
+    /// the instant in keeps determinism testable - the same trace, project and instant
+    /// always produce the same bytes (FR-035) - and means a slow run cannot produce
+    /// internally inconsistent timings, because every relative phrase derives from one
+    /// reading rather than several.
+    /// </remarks>
+    public required DateTimeOffset Now { get; init; }
+
+    /// <summary>Whether to gather Git evidence at all.</summary>
+    public bool IncludeGit { get; init; } = true;
+
+    /// <summary>How far back to look for commits. Build Spec 5.1 default is 7 days.</summary>
+    public TimeSpan RecencyWindow { get; init; } = TimeSpan.FromDays(7);
 }

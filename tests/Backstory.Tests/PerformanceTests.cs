@@ -23,6 +23,9 @@ namespace Backstory.Tests;
 /// </remarks>
 public sealed class PerformanceTests(ITestOutputHelper output) : IDisposable
 {
+    /// <summary>A fixed instant, so tests are not at the mercy of the clock.</summary>
+    private static readonly DateTimeOffset TestClock = new(2026, 9, 8, 12, 0, 0, TimeSpan.Zero);
+
     /// <summary>
     /// File count for the synthetic repository. Chosen to sit in the same range as a
     /// real mid-size service: large enough that the directory walk dominates, small
@@ -87,6 +90,7 @@ public sealed class PerformanceTests(ITestOutputHelper output) : IDisposable
                    at System.Linq.Enumerable.First[T](IEnumerable`1 source)
                 """,
             Context = 10,
+            Now = TestClock,
         };
 
         // One untimed run so the cost of first-use initialisation is not charged to

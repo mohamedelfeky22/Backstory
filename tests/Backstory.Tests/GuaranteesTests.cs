@@ -37,11 +37,20 @@ public sealed class GuaranteesTests : IDisposable
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
+    /// <summary>A fixed instant, so tests are not at the mercy of the clock.</summary>
+    private static readonly DateTimeOffset TestClock = new(2026, 9, 8, 12, 0, 0, TimeSpan.Zero);
+
     private AnalysisOptions Options() => new()
     {
         ProjectRoot = _root,
         Input = SampleTrace,
         Context = 3,
+        Now = TestClock,
+
+        // These tests assert determinism and read-only behaviour over the analysis
+        // itself; Git has its own suite, and leaving it out keeps the temp fixture
+        // from needing to be a repository.
+        IncludeGit = false,
     };
 
     /// <summary>

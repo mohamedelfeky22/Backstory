@@ -1,9 +1,13 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Backstory.Analysis/Backstory.Analysis.csproj" />
+    <Project Path="src/Backstory.Brief/Backstory.Brief.csproj" />
     <Project Path="src/Backstory.Cli/Backstory.Cli.csproj" />
     <Project Path="src/Backstory.Domain/Backstory.Domain.csproj" />
+    <Project Path="src/Backstory.Git/Backstory.Git.csproj" />
+    <Project Path="src/Backstory.Memory/Backstory.Memory.csproj" />
     <Project Path="src/Backstory.Parsing/Backstory.Parsing.csproj" />
+    <Project Path="src/Backstory.Ranking/Backstory.Ranking.csproj" />
     <Project Path="src/Backstory.Resolution/Backstory.Resolution.csproj" />
   </Folder>
   <Folder Name="/tests/">

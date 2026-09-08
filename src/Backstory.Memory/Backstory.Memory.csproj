@@ -1,0 +1,30 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Backstory.Domain\Backstory.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.0" />
+
+    <!--
+      Pinned above the version Microsoft.Data.Sqlite 10.0.0 resolves to (2.1.11),
+      which carries a known high-severity advisory (GHSA-2m69-gcr7-jv3q). 2.1.12 is
+      the smallest bump that clears it and stays inside the 2.1.x line the driver
+      expects. NuGet audit runs as an error here, so this pin is load-bearing: remove
+      it and the build fails rather than quietly shipping the vulnerable native
+      library.
+    -->
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.12" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <!-- Owns the case store, so it may write files. It may not start a process or
+         read a clock. -->
+    <BackstoryWriterProject>true</BackstoryWriterProject>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>

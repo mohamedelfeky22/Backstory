@@ -29,12 +29,13 @@ internal static class TextRenderer
         "NUnit.", "Xunit.", "MSTest.", "Moq.",
     ];
 
-    internal static void Write(TextWriter output, AnalysisResult result)
+    internal static void Write(TextWriter output, AnalysisResult result, DateTimeOffset now)
     {
         var builder = new StringBuilder();
 
         WriteError(builder, result.Error);
         WriteSuspects(builder, result);
+        GitEvidenceRenderer.Write(builder, result, now);
         WriteUnresolved(builder, result);
         WriteNotices(builder, result);
         WriteRedaction(builder, result.Redaction);

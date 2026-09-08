@@ -25,6 +25,12 @@ internal sealed record CommandLineOptions
 
     internal bool ShowVersion { get; init; }
 
+    /// <summary>Skip Git evidence entirely.</summary>
+    internal bool NoGit { get; init; }
+
+    /// <summary>How far back to look for commits.</summary>
+    internal TimeSpan RecencyWindow { get; init; } = TimeSpan.FromDays(7);
+
     internal string? Error { get; init; }
 
     internal static CommandLineOptions Parse(string[] args)
@@ -69,6 +75,19 @@ internal sealed record CommandLineOptions
                     options = options with { Context = context };
                     break;
 
+                case "--no-git":
+                    options = options with { NoGit = true };
+                    break;
+
+                case "--since":
+                    if (++i >= args.Length || !TryParseWindow(args[i], out var window))
+                    {
+                        return options with { Error = "--since needs a duration such as 7d, 48h or 30m" };
+                    }
+
+                    options = options with { RecencyWindow = window };
+                    break;
+
                 case "--json":
                     options = options with { AsJson = true };
                     break;
@@ -87,5 +106,35 @@ internal sealed record CommandLineOptions
         }
 
         return options;
+    }
+
+    /// <summary>
+    /// Parses a short duration: 7d, 48h, 30m. Deliberately small - a recency window
+    /// is a handful of shapes, and a general duration parser would be more surface
+    /// than the feature needs.
+    /// </summary>
+    private static bool TryParseWindow(string text, out TimeSpan window)
+    {
+        window = default;
+
+        if (text.Length < 2)
+        {
+            return false;
+        }
+
+        if (!int.TryParse(text[..^1], NumberStyles.None, CultureInfo.InvariantCulture, out var amount) || amount <= 0)
+        {
+            return false;
+        }
+
+        window = char.ToLowerInvariant(text[^1]) switch
+        {
+            'd' => TimeSpan.FromDays(amount),
+            'h' => TimeSpan.FromHours(amount),
+            'm' => TimeSpan.FromMinutes(amount),
+            _ => default,
+        };
+
+        return window != default;
     }
 }

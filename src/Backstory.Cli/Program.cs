@@ -59,11 +59,20 @@ internal static class Program
 
         try
         {
+            // The one clock read in the program. Everything inward is told the
+            // instant rather than asking for it, which is what keeps the analysis
+            // deterministic (FR-035) and stops a slow run reporting two different
+            // "now"s in the same output.
+            var now = DateTimeOffset.UtcNow;
+
             var result = AnalysisPipeline.Run(new AnalysisOptions
             {
                 ProjectRoot = options.ProjectRoot,
                 Input = input,
                 Context = options.Context,
+                Now = now,
+                IncludeGit = !options.NoGit,
+                RecencyWindow = options.RecencyWindow,
             });
 
             if (options.AsJson)
@@ -72,7 +81,7 @@ internal static class Program
             }
             else
             {
-                TextRenderer.Write(Console.Out, result);
+                TextRenderer.Write(Console.Out, result, now);
             }
 
             return result.ResolvedCount == 0 ? ExitNoSuspects : ExitResolved;
