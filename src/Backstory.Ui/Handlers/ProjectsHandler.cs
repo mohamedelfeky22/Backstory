@@ -33,7 +33,7 @@ public sealed class ProjectsHandler(UiState state)
             }
 
             first = false;
-            Append(body, project);
+            Append(body, project, IsGitWorkingTree(project.Root));
         }
 
         return HandlerResponse.Json(200, body.Append("]}").ToString());
@@ -71,6 +71,18 @@ public sealed class ProjectsHandler(UiState state)
 
             _state.CurrentProjectRoot = project.Root;
 
+            // FR-003: remembered at the moment it is chosen, not at the first paste.
+            // A developer who picks a folder, reads the line below and closes the window
+            // has answered the question, and should not be asked it again.
+            //
+            // The clock is read here, at the edge, and passed inward — the same rule the
+            // analysis follows. A failed write costs the reopen and nothing else, so its
+            // result is deliberately not checked.
+            using (var store = new CaseStore(_state.StorePath))
+            {
+                store.RememberProject(project, DateTimeOffset.UtcNow);
+            }
+
             var body = new StringBuilder();
             Append(body, project.Root, Path.GetFileName(project.Root.TrimEnd(
                     Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)),
@@ -86,9 +98,37 @@ public sealed class ProjectsHandler(UiState state)
         }
     }
 
-    private static void Append(StringBuilder body, ProjectSummary project) =>
+    private static void Append(StringBuilder body, ProjectSummary project, bool? isGitWorkingTree) =>
         Append(body, project.Root, project.Name, project.DetectedLanguage, project.BuildSystem,
-            null, project.LastUsedAt);
+            isGitWorkingTree, project.LastUsedAt);
+
+    /// <summary>
+    /// Whether a remembered project is still a Git working tree.
+    /// </summary>
+    /// <remarks>
+    /// Answered from disk on every listing rather than stored, because it is the kind of
+    /// fact that goes stale silently: a project is cloned, archived, or moved between the
+    /// run that recorded it and the run that lists it, and a cached "yes" would put a
+    /// claim on screen that the folder no longer supports.
+    /// <para>
+    /// A directory test, never a Git command — the same rule <c>ProjectInfo</c> follows,
+    /// and Principle VI is why. A folder that has been deleted answers false, which is
+    /// accurate: it is not a working tree any more.
+    /// </para>
+    /// </remarks>
+    private static bool IsGitWorkingTree(string root)
+    {
+        try
+        {
+            return Directory.Exists(Path.Combine(root, ".git")) || File.Exists(Path.Combine(root, ".git"));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            // An unreadable or malformed path is not a working tree as far as anyone
+            // listing projects is concerned, and is not worth failing the listing over.
+            return false;
+        }
+    }
 
     private static void Append(
         StringBuilder body,

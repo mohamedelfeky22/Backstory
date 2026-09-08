@@ -23,6 +23,11 @@ public sealed class RenderNoticeTests
     private static string Module(string path) =>
         Encoding.UTF8.GetString(StaticAssets.Read(path)!);
 
+    private static IEnumerable<(string Path, string Source)> Modules() =>
+        StaticAssets.Paths
+            .Where(p => p.EndsWith(".js", StringComparison.Ordinal))
+            .Select(p => (p, Module(p)));
+
     /// <summary>The wire name of an enum member, as the document carries it.</summary>
     private static IEnumerable<string> WireNames<T>() where T : struct, Enum =>
         Enum.GetValues<T>().Select(value =>
@@ -141,6 +146,55 @@ public sealed class RenderNoticeTests
         {
             Assert.Matches("^[a-z_]+$", kind);
         }
+    }
+
+    /// <summary>
+    /// <b>Every surface that shows captured text shows a redaction as a chip.</b>
+    /// </summary>
+    /// <remarks>
+    /// Source and diffs used to be the exception. The redactor had already run over them,
+    /// so nothing leaked — but the marker arrived as characters and was rendered as
+    /// characters, which made them the two places on screen where a withheld value did not
+    /// look like a withheld value. Principle VII asks for a visible masked chip, and a
+    /// developer reading their own source is exactly who needs to see that the line on
+    /// screen is not the line on disk.
+    /// <para>
+    /// Asserted on the import rather than on the output, because the failure to prevent is
+    /// a renderer that goes back to putting the text straight through the highlighter.
+    /// </para>
+    /// </remarks>
+    [Theory]
+    [InlineData("/render/source.js")]
+    [InlineData("/render/diff.js")]
+    [InlineData("/render/git.js")]
+    [InlineData("/render/analysis.js")]
+    public void EverySurfaceShowingCapturedTextRendersRedactionsAsChips(string path)
+    {
+        var module = Module(path);
+
+        Assert.True(module.Contains("redactionSegments", StringComparison.Ordinal)
+                 || module.Contains("withRedactionChips", StringComparison.Ordinal),
+            $"{path} renders captured text without going through the redaction renderer, "
+            + "so a withheld value would appear as its raw marker.");
+    }
+
+    /// <summary>The splitter lives in one place, so the two spellings cannot drift.</summary>
+    /// <remarks>
+    /// A second copy of the marker pattern is how one surface ends up showing a chip while
+    /// another shows the text — which is the state this replaced.
+    /// </remarks>
+    [Fact]
+    public void TheRedactionPatternIsWrittenOnce()
+    {
+        // The escaped bracket is the regex itself rather than a mention of the marker:
+        // a comment naming "[redacted: api_key]" is prose, and prose is not a second
+        // implementation waiting to drift.
+        var owners = Modules()
+            .Where(m => m.Source.Contains(@"\[redacted: ", StringComparison.Ordinal))
+            .Select(m => m.Path)
+            .ToList();
+
+        Assert.Equal(["/render/text.js"], owners);
     }
 
     /// <summary>The count is stated even when it is zero (FR-030).</summary>

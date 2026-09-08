@@ -178,6 +178,58 @@ public sealed class CaseStore : IDisposable
     }
 
     /// <summary>
+    /// Remembers a project the developer chose, before anything has been analysed in it.
+    /// </summary>
+    /// <remarks>
+    /// FR-003 says the chosen project is remembered and reopened, and choosing is the
+    /// moment that becomes true — not the first paste. Without this a developer who picks
+    /// a folder, reads the detection line and closes the window is asked for a folder
+    /// again next time, having already answered.
+    /// <para>
+    /// It writes the project row and nothing else. No case, no counter, no history: the
+    /// developer has not shown Backstory an error yet, and inventing one to record the
+    /// choice would inflate every count the store is later asked about.
+    /// </para>
+    /// </remarks>
+    /// <returns>False when the store is unavailable, which the caller may ignore.</returns>
+    public bool RememberProject(ProjectInfo project, DateTimeOffset at)
+    {
+        if (_connection is null)
+        {
+            return false;
+        }
+
+        try
+        {
+            using var command = _connection.CreateCommand();
+            command.CommandText = """
+                INSERT INTO projects (root_path, name, detected_language, build_system, created_at, last_used_at)
+                VALUES ($root, $name, $language, $build, $at, $at)
+                ON CONFLICT(root_path) DO UPDATE SET
+                    detected_language = excluded.detected_language,
+                    build_system = excluded.build_system,
+                    last_used_at = excluded.last_used_at;
+                """;
+
+            command.Parameters.AddWithValue("$root", StoredValue.Normalise(project.Root));
+            command.Parameters.AddWithValue("$name", Path.GetFileName(project.Root.TrimEnd(
+                Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)));
+            command.Parameters.AddWithValue("$language", (object?)project.DetectedLanguage?.ToString() ?? DBNull.Value);
+            command.Parameters.AddWithValue("$build", (object?)project.BuildSystem?.ToString() ?? DBNull.Value);
+            command.Parameters.AddWithValue("$at", StoredValue.Format(at));
+
+            command.ExecuteNonQuery();
+            return true;
+        }
+        catch (SqliteException)
+        {
+            // A store that cannot be written is not a reason to refuse the project the
+            // developer just chose. They lose the reopen, not the session.
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Attaches the frames, evidence and suspects to a recorded case.
     /// </summary>
     /// <remarks>
@@ -333,11 +385,12 @@ public sealed class CaseStore : IDisposable
         using var command = _connection!.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = """
-            INSERT INTO projects (root_path, name, detected_language, build_system, created_at)
-            VALUES ($root, $name, $language, $build, $at)
+            INSERT INTO projects (root_path, name, detected_language, build_system, created_at, last_used_at)
+            VALUES ($root, $name, $language, $build, $at, $at)
             ON CONFLICT(root_path) DO UPDATE SET
                 detected_language = excluded.detected_language,
-                build_system = excluded.build_system;
+                build_system = excluded.build_system,
+                last_used_at = excluded.last_used_at;
             SELECT id FROM projects WHERE root_path = $root;
             """;
         command.Parameters.AddWithValue("$root", StoredValue.Normalise(record.ProjectRoot));

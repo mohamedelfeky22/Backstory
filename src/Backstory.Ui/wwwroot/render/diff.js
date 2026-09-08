@@ -5,7 +5,7 @@
 // than a JavaScript implementation would. Classifying lines that are already in the
 // right shape is the part we actually need, and it is this file.
 
-import { el, box } from "./text.js";
+import { el, box, redactionSegments, redactionChip } from "./text.js";
 
 const KIND = {
   "@": "diff-hunk",
@@ -30,7 +30,18 @@ export function renderDiff(diff) {
     if (line.length === 0) continue;
 
     const kind = line[0] === "@" && line.startsWith("@@") ? "diff-hunk" : KIND[line[0]] || "diff-context";
-    body.appendChild(el("div", "diff-line " + kind, line));
+
+    // A diff carries the same source a window does, and the redactor has already run
+    // over it. Same rule, same chip: a withheld value is visible, never a gap.
+    const node = box("div", "diff-line " + kind);
+
+    for (const segment of redactionSegments(line)) {
+      node.appendChild(segment.kind
+        ? redactionChip(segment.kind)
+        : document.createTextNode(segment.text));
+    }
+
+    body.appendChild(node);
   }
 
   return body;

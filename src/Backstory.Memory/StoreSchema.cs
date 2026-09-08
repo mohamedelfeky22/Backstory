@@ -25,7 +25,8 @@ internal static class StoreSchema
             build_system       TEXT,
             git_remote         TEXT,
             agent_profile_json TEXT,
-            created_at         TEXT NOT NULL
+            created_at         TEXT NOT NULL,
+            last_used_at       TEXT
         );
 
         CREATE TABLE IF NOT EXISTS cases (
@@ -98,9 +99,47 @@ internal static class StoreSchema
             command.ExecuteNonQuery();
         }
 
+        AddLastUsedAt(connection);
+
         using var version = connection.CreateCommand();
         version.CommandText = "INSERT OR IGNORE INTO schema_meta(key, value) VALUES ('version', $v);";
         version.Parameters.AddWithValue("$v", Version.ToString());
         version.ExecuteNonQuery();
+    }
+
+    /// <summary>
+    /// Adds <c>projects.last_used_at</c> to a store created before Week 3.
+    /// </summary>
+    /// <remarks>
+    /// The remark above is right that creating columns early avoids migrations, and this
+    /// is the one it did not foresee. "When was this project last used" was derived from
+    /// <c>MAX(cases.created_at)</c>, which cannot answer for a project a developer chose
+    /// and has not yet pasted into — and FR-003 says choosing is enough to be remembered.
+    /// <para>
+    /// <c>CREATE TABLE IF NOT EXISTS</c> does nothing to a table that already exists, so a
+    /// store on disk from Week 2 needs the column added rather than declared. Guarded by
+    /// a lookup rather than by catching the duplicate-column error: a store this fails
+    /// against is a developer's own history, and the failure should be a readable one.
+    /// </para>
+    /// <para>
+    /// Old rows keep a null here and fall back to the derived value, so nothing already
+    /// recorded loses its place in the list.
+    /// </para>
+    /// </remarks>
+    private static void AddLastUsedAt(SqliteConnection connection)
+    {
+        using (var columns = connection.CreateCommand())
+        {
+            columns.CommandText = "SELECT COUNT(*) FROM pragma_table_info('projects') WHERE name = 'last_used_at';";
+
+            if (Convert.ToInt64(columns.ExecuteScalar() ?? 0L) > 0)
+            {
+                return;
+            }
+        }
+
+        using var add = connection.CreateCommand();
+        add.CommandText = "ALTER TABLE projects ADD COLUMN last_used_at TEXT;";
+        add.ExecuteNonQuery();
     }
 }

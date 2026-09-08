@@ -31,11 +31,17 @@ public sealed class CaseHistory
     /// The projects this developer has analysed something in, most recent first.
     /// </summary>
     /// <remarks>
-    /// Ordered by the newest case in each project rather than by a `last_used_at`
-    /// column, because there is no such column and adding one would be a migration
-    /// against a store already holding real history. "When you last used this project"
-    /// and "when you last analysed something in it" are the same fact here — the store
-    /// only ever hears about a project because an error happened in it.
+    /// Ordered by <c>last_used_at</c>, falling back to the newest case in the project.
+    /// <para>
+    /// This used to be derived from the newest case alone, on the reasoning that "when
+    /// you last used this project" and "when you last analysed something in it" were the
+    /// same fact — the store only ever heard about a project because an error happened
+    /// in it. FR-003 is what made that false: choosing a project is using it, and a
+    /// developer who picks a folder and closes the window before pasting had been
+    /// forgotten. The column is now written on both, and the fallback is what keeps a
+    /// store from Week 2, whose rows carry no timestamp of their own, in the order it
+    /// already had.
+    /// </para>
     /// <para>
     /// Note that `root_path` is stored normalised, which on Windows means lowercased,
     /// so the path is for matching rather than for display. `name` keeps its original
@@ -54,7 +60,7 @@ public sealed class CaseHistory
             using var command = _connection.CreateCommand();
             command.CommandText = """
                 SELECT p.root_path, p.name, p.detected_language, p.build_system,
-                       MAX(c.created_at) AS last_used
+                       COALESCE(p.last_used_at, MAX(c.created_at)) AS last_used
                 FROM projects p
                 LEFT JOIN cases c ON c.project_id = p.id
                 GROUP BY p.id

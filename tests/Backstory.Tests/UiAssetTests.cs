@@ -196,6 +196,84 @@ public sealed class UiAssetTests
             "the privacy indicator is inside the screen area, so it vanishes when a screen renders.");
     }
 
+    /// <summary>
+    /// A brief for a stored case is asked for by id, not by the text we handed back.
+    /// </summary>
+    /// <remarks>
+    /// `GET /api/cases/{id}` returns an analysis whose `raw_input` has already been through
+    /// the redactor. Posting that back as the brief's text would compose a brief from text
+    /// with the markers baked in, and hand the agent something a shade further from what
+    /// the developer actually saw fail. The endpoint accepts `case_id` for exactly this,
+    /// and the front end ignored it until Week 3's convergence pass.
+    /// </remarks>
+    [Fact]
+    public void AReopenedCaseAsksForItsBriefByCaseId()
+    {
+        var app = Encoding.UTF8.GetString(StaticAssets.Read("/app.js")!);
+
+        Assert.Contains("case_id", app, StringComparison.Ordinal);
+        Assert.Contains("lastCaseId", app, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A dragged file is bounded before it is read (spec Edge Cases).
+    /// </summary>
+    /// <remarks>
+    /// `file.text()` reads the whole thing into the tab, so the bound has to be here rather
+    /// than at the host's request cap — by the time the host could refuse it, the browser
+    /// has already done the work.
+    /// </remarks>
+    [Fact]
+    public void ADraggedFileIsBoundedBeforeItIsRead()
+    {
+        var input = Encoding.UTF8.GetString(StaticAssets.Read("/input.js")!);
+
+        Assert.Contains("MAX_DROPPED_BYTES", input, StringComparison.Ordinal);
+        Assert.Contains("file.size", input, StringComparison.Ordinal);
+        Assert.Contains("looksLikeText", input, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The chooser offers the projects already in use (FR-004, US2/AC5).
+    /// </summary>
+    /// <remarks>
+    /// `GET /api/projects` returned this list from the first day; the chooser rendered only
+    /// the folder tree, so switching meant walking down from a drive root again. The data
+    /// being on the wire is exactly why nothing noticed.
+    /// </remarks>
+    [Fact]
+    public void TheChooserOffersTheProjectsAlreadyInUse()
+    {
+        var chooser = Encoding.UTF8.GetString(StaticAssets.Read("/chooser.js")!);
+
+        Assert.Contains("/api/projects", chooser, StringComparison.Ordinal);
+        Assert.Contains("known-project", chooser, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The interface stays readable in a narrow window (spec Edge Cases).
+    /// </summary>
+    /// <remarks>
+    /// It sits beside an editor as often as it fills a screen. The rows that break first
+    /// are the flex ones with several children — a suspect summary, a signal, a commit —
+    /// which squeeze to two words a line long before they stop fitting.
+    /// <para>
+    /// Source and diff are deliberately excluded: they scroll sideways in their own box,
+    /// because a wrapped line of source is a line whose number no longer means anything.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void TheInterfaceHandlesANarrowWindow()
+    {
+        var css = Encoding.UTF8.GetString(StaticAssets.Read("/app.css")!);
+
+        Assert.Contains("@media", css, StringComparison.Ordinal);
+        Assert.Contains("max-width", css, StringComparison.Ordinal);
+
+        // The source window keeps scrolling rather than wrapping, at every width.
+        Assert.Contains("overflow-x", css, StringComparison.Ordinal);
+    }
+
     private static IEnumerable<string> Imports(string source)
     {
         foreach (var line in source.Split('\n'))

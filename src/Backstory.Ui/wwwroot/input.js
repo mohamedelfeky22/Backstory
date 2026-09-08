@@ -5,6 +5,29 @@
 
 import { el, box } from "./render/text.js";
 
+/**
+ * What a dragged file may be.
+ *
+ * A stack trace is text and is small. The drop target accepts anything the operating
+ * system will hand it, which includes a screenshot, a core dump and a 40 GB VM image —
+ * and `file.text()` on any of those reads the whole thing into the tab before the host
+ * ever sees it. The host already caps what it will read; this is the same bound one step
+ * earlier, where the file actually is.
+ *
+ * The size is generous next to any real trace and small next to anything that would
+ * hurt. The type test is deliberately loose: browsers report an empty type for plenty of
+ * ordinary text files, so an unknown type is allowed through and only a positively
+ * non-text one is refused.
+ */
+const MAX_DROPPED_BYTES = 8 * 1024 * 1024;
+
+function looksLikeText(file) {
+  if (!file.type) return true;
+  return file.type.startsWith("text/")
+    || file.type === "application/json"
+    || file.type === "application/xml";
+}
+
 export function renderInput() {
   // Imported lazily to avoid a cycle: app.js owns the screen and calls in here.
   import("./app.js").then(({ show, analyse, openCase, api, state }) => {
@@ -31,6 +54,18 @@ export function renderInput() {
       event.preventDefault();
       const file = event.dataTransfer.files[0];
       if (!file) return;
+
+      // Refused on the same screen, in a sentence, with the paste area still there to
+      // use. FR-035 rules out a dialog and there is nothing here worth one.
+      if (!looksLikeText(file)) {
+        area.placeholder = "That is not a text file. Paste the error instead.";
+        return;
+      }
+
+      if (file.size > MAX_DROPPED_BYTES) {
+        area.placeholder = "That file is too large to read. Paste the error instead.";
+        return;
+      }
 
       file.text().then((text) => {
         if (text && text.trim()) analyse(text);

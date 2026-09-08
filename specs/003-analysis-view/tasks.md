@@ -277,3 +277,27 @@ Everything above is done except **T064**, **T068** and **T069**, which are left 
   scripted session would be the exact claim the checkpoint exists to prevent.
 
 **Week 4 does not begin until T069 is answered by the developer.**
+
+
+---
+
+## Phase 9: Convergence
+
+Appended by `/speckit-converge` on 2026-09-08, after `/speckit-implement`. Each item traces to the
+artifact that asks for it. Ordered by severity.
+
+- [X] T070 Render the developer's previously used projects in the chooser, from the list `GET /api/projects` already returns, so switching between them is a single action rather than a walk down the folder tree from a drive root per FR-004, US2/AC5 (missing)
+- [X] T071 Record the chosen project when it is chosen, so it is remembered and reopened before any analysis has been run against it — `ProjectsHandler.Choose` writes nothing today and `ListProjects` derives `last_used` from `MAX(cases.created_at)`, so a project chosen and not yet pasted into is neither listed nor reopened per FR-003, US2/AC4 (partial)
+- [X] T072 Render redaction markers in source windows and diffs as the visible masked chips used everywhere else — `render/source.js` and `render/diff.js` pass already-redacted text straight to the highlighter, so `[redacted: kind]` appears as literal characters rather than a chip per Constitution VII / FR-029 (partial)
+- [X] T073 Reconcile `contracts/ui-api.md` with the shipped asset table: it documents `GET /vendor/*`, and R5 was revised during implementation to a written highlighter, so no vendor asset exists or is served per contracts/ui-api.md (contradicts)
+- [X] T074 Send `case_id` to `POST /api/brief` when the analysis on screen came from a stored case — `app.js` posts `state.lastText`, which for a reopened case is the redacted `raw_input`, so the brief is composed from redacted text when the endpoint already accepts the case id for exactly this reason per contracts/ui-api.md, FR-024 (partial)
+- [X] T075 [P] Include `is_git_working_tree` on the entries of `GET /api/projects`, which the contract shows and `ProjectsHandler.Append(ProjectSummary)` passes as null so the field is omitted from every listed project per contracts/ui-api.md (partial)
+- [X] T076 [P] Bound a dragged file by size and reject one that is not text — the drop handler in `wwwroot/input.js` calls `file.text()` on whatever it is given per spec Edge Cases (missing)
+- [X] T077 [P] Verify and handle the narrow window, with the application beside an editor rather than filling a screen: `app.css` carries no `@media` rule and nothing records that the case was checked per spec Edge Cases (partial)
+
+### Already tracked, not restated here
+
+**T064**, **T068** and **T069** remain open in Phase 8 and are still unmet. They are not repeated as
+convergence tasks: T064 needs a packet capture, T068 needs Scenario 5 completed in a browser, and
+T069 is the Week 3 checkpoint — a working day of real failures, which no implementation pass can
+produce.

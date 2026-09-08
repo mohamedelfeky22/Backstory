@@ -59,7 +59,7 @@ The interface shell. Serves `index.html` with the session token in a `<meta>` el
 - **200** `text/html; charset=utf-8`
 - No token required. Same-origin rules still apply.
 
-## `GET /app.css`, `GET /app.js`, `GET /render/*.js`, `GET /vendor/*`
+## `GET /app.css`, `GET /app.js`, `GET /input.js`, `GET /chooser.js`, `GET /render/*.js`
 
 Static assets, served from embedded resources. Never from disk, so there is nothing beside the
 binary to tamper with.
@@ -67,6 +67,13 @@ binary to tamper with.
 - **200** with the content type for the extension; **404** for anything not embedded.
 - No token required. No path traversal is possible: the request path is matched against a fixed set
   of embedded resource names, not joined to a directory.
+
+There is no `/vendor/*` route. This contract carried one while R5 planned to vendor `highlight.js`;
+R5 was revised during implementation and the highlighter is written, in `render/highlight.js`, so
+there is no third-party asset to serve. The reasoning is recorded in
+[research.md](../research.md) under *R5 revised during implementation*. **Every asset the interface
+serves is a file somebody has read** — which is what makes `UiAssetTests`'s "no asset references
+another origin" worth more than a promise.
 
 ## `GET /api/projects`
 

@@ -4,6 +4,12 @@
 // input gives a name and a sandboxed handle, and FR-001 needs a root. So the part of
 // Backstory that already has filesystem access does the choosing, and the host bounds
 // what it will report: directory names, nothing else.
+//
+// Two ways in, because they are two different questions. A developer who has been here
+// before is switching between projects they already use, and that is FR-004's single
+// action — one click on a name, no walk down a folder tree. A developer who is here for
+// the first time, or adding a project, browses. The first list is short and at the top;
+// browsing is beneath it and always available.
 
 import { el, box } from "./render/text.js";
 
@@ -12,14 +18,63 @@ export function renderChooser(startAt) {
     const page = box("div", "chooser");
     page.appendChild(el("h1", null, "Choose your project folder"));
 
+    const known = box("div", "known-projects");
     const status = el("p", "muted", "");
     const listing = box("div", "chooser-list");
 
+    page.appendChild(known);
     page.appendChild(status);
     page.appendChild(listing);
     show(page);
 
+    loadKnown();
     load(startAt);
+
+    /**
+     * The projects this developer already uses (FR-004).
+     *
+     * Absent rather than empty on a first run, for the same reason the recent-case list
+     * is: a heading over nothing is a placeholder, and Section 7.2 does not want one.
+     */
+    function loadKnown() {
+      api("/api/projects")
+        .then((result) => {
+          const projects = (result.projects || []).filter((p) => p.root !== result.current);
+
+          if (projects.length === 0) return;
+
+          known.appendChild(el("h2", null, "Your projects"));
+
+          for (const project of projects) {
+            const row = document.createElement("button");
+            row.type = "button";
+            row.className = "known-project";
+
+            row.appendChild(el("span", "known-name", project.name));
+            row.appendChild(el("span", "known-root", project.root));
+
+            // What was detected, so a developer with two checkouts of the same name can
+            // tell them apart without reading the whole path.
+            const detail = [
+              project.detected_language,
+              project.is_git_working_tree === false ? "not a git repository" : null,
+            ].filter(Boolean);
+
+            if (detail.length > 0) {
+              row.appendChild(el("span", "known-detail", detail.join(" · ")));
+            }
+
+            // One click. The folder is already known to be a project, so this goes
+            // straight to picking it rather than opening it for browsing.
+            row.addEventListener("click", () => pick(project.root));
+            known.appendChild(row);
+          }
+        })
+        .catch(() => {
+          // A store that cannot be read costs the shortcut and nothing else. The folder
+          // tree below still works, which is the part that always works.
+        });
+    }
 
     function load(path) {
       const query = path ? "/api/browse?path=" + encodeURIComponent(path) : "/api/browse";

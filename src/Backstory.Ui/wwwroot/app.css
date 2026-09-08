@@ -122,6 +122,31 @@ main { padding: 1.2rem 1rem 5rem; max-width: 62rem; margin: 0 auto; }
 
 .chooser-list { margin-top: .8rem; }
 
+/* The projects you already use, above the folder tree. One click each (FR-004). */
+
+.known-projects { margin-bottom: 1.2rem; }
+
+.known-project {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  align-items: baseline;
+  gap: .7rem;
+  font: inherit;
+  margin-bottom: .35rem;
+  padding: .5rem .7rem;
+  text-align: left;
+  width: 100%;
+}
+
+.known-project:hover { border-color: var(--accent); }
+.known-name { font-weight: 600; }
+.known-root { color: var(--muted); flex: 1; font-family: var(--mono); font-size: .78rem; word-break: break-all; }
+.known-detail { color: var(--muted); font-size: .78rem; white-space: nowrap; }
+
 .chooser-row, .choose-here {
   display: flex;
   align-items: center;
@@ -340,3 +365,45 @@ main { padding: 1.2rem 1rem 5rem; max-width: 62rem; margin: 0 auto; }
 
 .working, .failure { color: var(--muted); padding: 2rem 0; }
 .failure { color: var(--remove); }
+
+/* ---- a narrow window ----
+
+   The application sits beside an editor as often as it fills a screen, and the spec
+   names that case: the analysis is one column of evidence and must stay readable in
+   half a window. Everything above is already fluid, so this is not a second layout —
+   it is the handful of rows that are flex with several children, which stop being
+   readable long before they stop fitting.
+
+   The source window and the diff are deliberately untouched: they scroll sideways
+   inside their own box (overflow-x on .source and .diff), which is right for code. A
+   wrapped line of source is a line whose number no longer means anything. */
+
+@media (max-width: 34rem) {
+  main { padding: 1rem .7rem 5rem; }
+
+  .chrome { gap: .5rem; padding: .6rem .7rem; }
+  .project { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Rank, symbol and score on one line leaves nothing for the symbol, which is the
+     part being read. */
+  .suspect > summary { flex-wrap: wrap; }
+  .suspect-path { word-break: break-all; }
+
+  /* A signal is a chip, its explanation and a weight. The explanation wraps under
+     rather than squeezing to two words a line. */
+  .signal { flex-wrap: wrap; }
+  .signal-detail { flex-basis: 100%; }
+
+  /* Hash, date, subject and author. The subject is the part worth reading. */
+  .commit { flex-wrap: wrap; }
+  .commit-subject { flex-basis: 100%; }
+
+  .frame { flex-wrap: wrap; }
+  .recent-case { flex-wrap: wrap; }
+
+  .known-project { flex-wrap: wrap; }
+  .known-root { flex-basis: 100%; }
+
+  .pinned { padding: .6rem .7rem; }
+  .pinned .muted { font-size: .78rem; }
+}

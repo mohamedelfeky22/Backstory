@@ -20,6 +20,12 @@ export const state = {
   project: null,
   lastAnalysis: null,
   lastText: null,
+
+  // Set only when the analysis on screen came from a stored case. The brief is then
+  // composed from the case's own input rather than from the text we were handed back,
+  // which has already been through the redactor — see the pinned action below.
+  lastCaseId: null,
+
   pending: null,
 };
 
@@ -57,6 +63,7 @@ export function show(node) {
 export function showInput() {
   pinned.hidden = true;
   state.lastAnalysis = null;
+  state.lastCaseId = null;
   renderInput();
 }
 
@@ -65,6 +72,7 @@ export async function analyse(text) {
   const token = {};
   state.pending = token;
   state.lastText = text;
+  state.lastCaseId = null;
 
   show(box("div", "working", el("p", null, "Reading your code…")));
 
@@ -96,6 +104,7 @@ export async function openCase(id) {
     const result = await api("/api/cases/" + id);
     state.lastAnalysis = result;
     state.lastText = result.raw_input;
+    state.lastCaseId = id;
     show(renderAnalysis(result));
     pinned.hidden = false;
   } catch (error) {
@@ -108,9 +117,16 @@ copyBrief.addEventListener("click", async () => {
   pinnedNote.textContent = "Composing…";
 
   try {
+    // A reopened case sends its id, not its text. What came back from the host is the
+    // redacted raw input — composing a brief from that would hand the agent text with
+    // "[redacted: api_key]" baked in where the case's own stored input would have been
+    // redacted once, cleanly, by the pipeline. The endpoint accepts case_id for exactly
+    // this reason.
     const brief = await api("/api/brief", {
       method: "POST",
-      body: JSON.stringify({ text: state.lastText }),
+      body: JSON.stringify(state.lastCaseId === null
+        ? { text: state.lastText }
+        : { case_id: state.lastCaseId }),
     });
 
     await navigator.clipboard.writeText(brief.markdown);

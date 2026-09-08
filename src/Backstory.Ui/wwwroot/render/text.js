@@ -47,21 +47,50 @@ export function fill(node, ...children) {
  */
 const REDACTION = /\[redacted: ([a-z_]+)\]/g;
 
+/**
+ * Splits text into the parts that are text and the parts that were withheld.
+ *
+ * Exported because a chip is not always built the same way. A commit message renders its
+ * surviving text as plain nodes; a source line renders it through the highlighter. Both
+ * need the same answer to "where are the markers", and neither should be reimplementing
+ * the pattern — a second copy that drifted would leave one surface showing a raw marker
+ * where the other showed a chip.
+ *
+ * Returns entries of `{ text }` or `{ kind }`, in order.
+ */
+export function redactionSegments(text) {
+  const segments = [];
+  const source = String(text);
+  let last = 0;
+
+  for (const match of source.matchAll(REDACTION)) {
+    if (match.index > last) {
+      segments.push({ text: source.slice(last, match.index) });
+    }
+    segments.push({ kind: match[1] });
+    last = match.index + match[0].length;
+  }
+
+  if (last < source.length) {
+    segments.push({ text: source.slice(last) });
+  }
+
+  return segments;
+}
+
+/** One masked value, named. Never a gap, and never silently dropped. */
+export function redactionChip(kind) {
+  return el("span", "chip chip-redacted", kind.replace(/_/g, " "));
+}
+
 export function withRedactionChips(text, className) {
   const node = document.createElement("span");
   if (className) node.className = className;
 
-  let last = 0;
-  for (const match of String(text).matchAll(REDACTION)) {
-    if (match.index > last) {
-      node.appendChild(document.createTextNode(text.slice(last, match.index)));
-    }
-    node.appendChild(el("span", "chip chip-redacted", match[1].replace(/_/g, " ")));
-    last = match.index + match[0].length;
-  }
-
-  if (last < text.length) {
-    node.appendChild(document.createTextNode(text.slice(last)));
+  for (const segment of redactionSegments(text)) {
+    node.appendChild(segment.kind
+      ? redactionChip(segment.kind)
+      : document.createTextNode(segment.text));
   }
 
   return node;
