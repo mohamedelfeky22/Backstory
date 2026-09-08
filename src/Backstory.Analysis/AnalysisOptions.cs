@@ -37,4 +37,7 @@ public sealed record AnalysisOptions
 
     /// <summary>How far back to look for commits. Build Spec 5.1 default is 7 days.</summary>
     public TimeSpan RecencyWindow { get; init; } = TimeSpan.FromDays(7);
+
+    /// <summary>Extra literals and patterns to redact. Additive only (FR-034).</summary>
+    public IReadOnlyList<string> DenyList { get; init; } = [];
 }

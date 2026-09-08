@@ -59,6 +59,57 @@ public sealed partial class Redactor
 
     private readonly Dictionary<string, int> _counts = new(StringComparer.Ordinal);
 
+    /// <summary>
+    /// Extra patterns the user supplied. Additive only.
+    /// </summary>
+    /// <remarks>
+    /// FR-034 lets a developer extend redaction with their own literals and patterns -
+    /// an internal hostname, a customer identifier, a token shape the built-in set does
+    /// not know. It cannot subtract: there is no way to disable a built-in pattern,
+    /// because Principle VIII admits no exception and a deny list that could also
+    /// permit would be a bypass wearing a helpful name.
+    /// </remarks>
+    private readonly List<Regex> _userPatterns = [];
+
+    /// <summary>Creates a redactor with the built-in pattern set.</summary>
+    public Redactor()
+    {
+    }
+
+    /// <summary>Creates a redactor that also masks the user's own literals and patterns.</summary>
+    /// <param name="entries">
+    /// One entry per line. A line beginning <c>re:</c> is a regular expression;
+    /// anything else is matched literally. Blank lines and lines beginning <c>#</c>
+    /// are ignored.
+    /// </param>
+    public Redactor(IEnumerable<string> entries)
+    {
+        foreach (var raw in entries)
+        {
+            var entry = raw.Trim();
+            if (entry.Length == 0 || entry.StartsWith('#'))
+            {
+                continue;
+            }
+
+            var pattern = entry.StartsWith("re:", StringComparison.Ordinal)
+                ? entry[3..]
+                : Regex.Escape(entry);
+
+            try
+            {
+                // Interpreted rather than compiled: RegexOptions.Compiled emits IL at
+                // runtime, which ahead-of-time compilation does not allow.
+                _userPatterns.Add(new Regex(pattern, RegexOptions.None, TimeSpan.FromSeconds(1)));
+            }
+            catch (ArgumentException)
+            {
+                // A malformed pattern is the user's typo, not a reason to abandon the
+                // analysis they are waiting on. The built-in set still applies.
+            }
+        }
+    }
+
     /// <summary>Masks every secret in <paramref name="text"/> and records what was masked.</summary>
     /// <remarks>
     /// Values are replaced by a visible typed marker such as "[redacted: jwt]", never
@@ -81,6 +132,23 @@ public sealed partial class Redactor
                 _counts[label] = _counts.GetValueOrDefault(label) + 1;
                 return $"[redacted: {label}]";
             });
+        }
+
+        foreach (var pattern in _userPatterns)
+        {
+            try
+            {
+                text = pattern.Replace(text, _ =>
+                {
+                    _counts["user_pattern"] = _counts.GetValueOrDefault("user_pattern") + 1;
+                    return "[redacted: user_pattern]";
+                });
+            }
+            catch (RegexMatchTimeoutException)
+            {
+                // A pathological user pattern must not hang an analysis. The built-in
+                // masking has already been applied, so nothing is exposed by moving on.
+            }
         }
 
         return text;

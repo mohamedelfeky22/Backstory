@@ -29,7 +29,7 @@ public static class AnalysisPipeline
         project = project with { IndexedFileCount = index.FileCount };
 
         var captured = Capturer.Capture(options.Input);
-        var redactor = new Redactor();
+        var redactor = options.DenyList.Count > 0 ? new Redactor(options.DenyList) : new Redactor();
 
         var parsed = CaptureRouter.Parse(captured);
 
@@ -68,6 +68,7 @@ public static class AnalysisPipeline
         {
             Project = project,
             Kind = captured.Kind,
+            RawInput = redactor.Text(captured.Raw),
             Error = MaskError(redactor, parsed.Error),
             Frames = frames,
             Windows = windows,

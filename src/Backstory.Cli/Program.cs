@@ -1,4 +1,5 @@
 using Backstory.Analysis;
+using Backstory.Brief;
 using Backstory.Resolution;
 
 namespace Backstory.Cli;
@@ -73,9 +74,14 @@ internal static class Program
                 Now = now,
                 IncludeGit = !options.NoGit,
                 RecencyWindow = options.RecencyWindow,
+                DenyList = ReadDenyList(options.DenyListPath),
             });
 
-            if (options.AsJson)
+            if (options.Brief)
+            {
+                EmitBrief(options, result, now);
+            }
+            else if (options.AsJson)
             {
                 JsonRenderer.Write(Console.Out, result);
             }
@@ -94,6 +100,74 @@ internal static class Program
         }
     }
 
+    /// <summary>
+    /// Composes the brief, prints it, and writes it beside the project.
+    /// </summary>
+    /// <remarks>
+    /// Printed as well as written because Week 2's demonstrable outcome is a complete
+    /// brief on stdout, and because a developer with no agent configured should be
+    /// able to pipe it wherever they like.
+    /// </remarks>
+    private static void EmitBrief(CommandLineOptions options, Domain.AnalysisResult result, DateTimeOffset now)
+    {
+        var brief = BriefComposer.Compose(new BriefInput
+        {
+            Result = result,
+            Now = now,
+            Budget = options.Budget,
+        });
+
+        Console.Out.Write(brief.Markdown);
+
+        try
+        {
+            var path = BriefWriter.Write(
+                result.Project.Root,
+                BriefWriter.CaseId(result.Error?.Type + "|" + result.Error?.Message),
+                brief.Markdown);
+
+            Console.Error.WriteLine($"brief written to {path}");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            // The brief is already on stdout, which is what the developer asked for.
+            // Failing to file a copy is worth reporting and not worth failing over.
+            Console.Error.WriteLine($"backstory: could not write the brief to disk: {ex.Message}");
+        }
+
+        if (!brief.WithinBudget)
+        {
+            Console.Error.WriteLine(
+                $"backstory: the brief is about {brief.EstimatedTokens} tokens, over the {brief.Budget} budget, "
+                + "and could not be reduced further.");
+        }
+    }
+
+    /// <summary>Reads the user's extra redaction entries, if any.</summary>
+    /// <remarks>
+    /// An unreadable deny list is reported and skipped rather than fatal. The built-in
+    /// patterns still apply, so nothing is exposed by continuing - and a developer
+    /// mid-incident should not be blocked by a typo in a path.
+    /// </remarks>
+    private static IReadOnlyList<string> ReadDenyList(string? path)
+    {
+        if (string.IsNullOrEmpty(path))
+        {
+            return [];
+        }
+
+        try
+        {
+            return File.ReadAllLines(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"backstory: could not read the deny list {path}: {ex.Message}");
+            Console.Error.WriteLine("backstory: continuing with the built-in redaction patterns.");
+            return [];
+        }
+    }
+
     private static void WriteUsage()
     {
         Console.Error.WriteLine();
@@ -107,6 +181,11 @@ internal static class Program
         Console.Error.WriteLine("  --project <path>   project root to resolve frames against (default: .)");
         Console.Error.WriteLine("  --input <path>     read captured output from a file instead of stdin");
         Console.Error.WriteLine("  --json             emit the machine-readable document");
+        Console.Error.WriteLine("  --brief            compose the agent brief, print it, and write it to .backstory/");
+        Console.Error.WriteLine("  --budget <n>       token budget for the brief (default 3000)");
+        Console.Error.WriteLine("  --since <7d|48h>   how far back to look for commits (default 7d)");
+        Console.Error.WriteLine("  --no-git           skip git evidence entirely");
+        Console.Error.WriteLine("  --deny-list <path> extra literals and patterns to redact (additive only)");
         Console.Error.WriteLine("  --context <n>      source lines either side of the failing line (default: 10)");
         Console.Error.WriteLine("  --version          print version and exit");
         Console.Error.WriteLine();

@@ -31,6 +31,15 @@ internal sealed record CommandLineOptions
     /// <summary>How far back to look for commits.</summary>
     internal TimeSpan RecencyWindow { get; init; } = TimeSpan.FromDays(7);
 
+    /// <summary>Generate the brief, print it, and write it under .backstory/briefs/.</summary>
+    internal bool Brief { get; init; }
+
+    /// <summary>Token budget for the brief.</summary>
+    internal int Budget { get; init; } = Backstory.Brief.TokenEstimator.DefaultBudget;
+
+    /// <summary>Extra literals and patterns to redact. Additive only.</summary>
+    internal string? DenyListPath { get; init; }
+
     internal string? Error { get; init; }
 
     internal static CommandLineOptions Parse(string[] args)
@@ -73,6 +82,30 @@ internal sealed record CommandLineOptions
                     }
 
                     options = options with { Context = context };
+                    break;
+
+                case "--brief":
+                    options = options with { Brief = true };
+                    break;
+
+                case "--budget":
+                    if (++i >= args.Length ||
+                        !int.TryParse(args[i], NumberStyles.None, CultureInfo.InvariantCulture, out var budget) ||
+                        budget <= 0)
+                    {
+                        return options with { Error = "--budget needs a positive number of tokens" };
+                    }
+
+                    options = options with { Budget = budget };
+                    break;
+
+                case "--deny-list":
+                    if (++i >= args.Length)
+                    {
+                        return options with { Error = "--deny-list needs a path" };
+                    }
+
+                    options = options with { DenyListPath = args[i] };
                     break;
 
                 case "--no-git":

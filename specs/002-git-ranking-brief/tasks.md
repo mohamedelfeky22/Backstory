@@ -154,23 +154,23 @@ estimate, boundary, and footer (quickstart scenarios 6, 7, 8).
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T045 [P] [US3] **Test a fence never closes early**: captured content containing the delimiter must lengthen the fence, not escape the block — a fixed delimiter is defeated by anyone who has read the format, and the failure is silent — in `tests/Backstory.Tests/UntrustedBoundaryTests.cs`
-- [ ] T046 [P] [US3] Test the preamble is first and is never reduced, in `tests/Backstory.Tests/BriefTests.cs`
-- [ ] T047 [P] [US3] Test no captured text appears outside a labelled block, for a brief built from every content type, in `tests/Backstory.Tests/UntrustedBoundaryTests.cs`
-- [ ] T048 [P] [US3] Test token estimation is deterministic and errs high, in `tests/Backstory.Tests/TokenEstimateTests.cs`
-- [ ] T049 [P] [US3] Test reduction follows the documented order and the footer names what was dropped, in `tests/Backstory.Tests/BriefReductionTests.cs`
-- [ ] T050 [P] [US3] Test every path in the brief is absolute (FR-023), in `tests/Backstory.Tests/BriefTests.cs`
+- [X] T045 [P] [US3] **Test a fence never closes early**: captured content containing the delimiter must lengthen the fence, not escape the block — a fixed delimiter is defeated by anyone who has read the format, and the failure is silent — in `tests/Backstory.Tests/UntrustedBoundaryTests.cs`
+- [X] T046 [P] [US3] Test the preamble is first and is never reduced, in `tests/Backstory.Tests/BriefTests.cs`
+- [X] T047 [P] [US3] Test no captured text appears outside a labelled block, for a brief built from every content type, in `tests/Backstory.Tests/UntrustedBoundaryTests.cs`
+- [X] T048 [P] [US3] Test token estimation is deterministic and errs high, in `tests/Backstory.Tests/TokenEstimateTests.cs`
+- [X] T049 [P] [US3] Test reduction follows the documented order and the footer names what was dropped, in `tests/Backstory.Tests/BriefReductionTests.cs`
+- [X] T050 [P] [US3] Test every path in the brief is absolute (FR-023), in `tests/Backstory.Tests/BriefTests.cs`
 
 ### Implementation for User Story 3
 
-- [ ] T051 [P] [US3] Implement the adaptive fence — scan content, lengthen until it does not occur within — in `src/Backstory.Brief/UntrustedBlock.cs`
-- [ ] T052 [P] [US3] Implement token estimation per research R7, always reported as an estimate, in `src/Backstory.Brief/TokenEstimator.cs`
-- [ ] T053 [US3] Compose the brief in the fixed section order of `contracts/brief-format.md`, in `src/Backstory.Brief/BriefComposer.cs`
-- [ ] T054 [US3] Implement budget reduction in the documented order, recording each `Reduction`, in `src/Backstory.Brief/BriefReducer.cs`
-- [ ] T055 [US3] Write the footer: estimate, redaction count, and what was omitted — stated in the document because the agent is the party that needs to know its evidence is partial — in `src/Backstory.Brief/BriefComposer.cs`
-- [ ] T056 [US3] Write the brief to `.backstory/briefs/<case-id>.md` behind a path guard that refuses any target outside `.backstory/`, in `src/Backstory.Cli/BriefWriter.cs`
-- [ ] T057 [US3] Add `--brief` and `--budget` to the command surface, printing the brief to stdout, in `src/Backstory.Cli/`
-- [ ] T058 [US3] Add `--deny-list` extending redaction with user literals and patterns, additive only — **there is still no way to disable masking** (FR-034) — in `src/Backstory.Cli/` and `src/Backstory.Resolution/Redactor.cs`
+- [X] T051 [P] [US3] Implement the adaptive fence — scan content, lengthen until it does not occur within — in `src/Backstory.Brief/UntrustedBlock.cs`
+- [X] T052 [P] [US3] Implement token estimation per research R7, always reported as an estimate, in `src/Backstory.Brief/TokenEstimator.cs`
+- [X] T053 [US3] Compose the brief in the fixed section order of `contracts/brief-format.md`, in `src/Backstory.Brief/BriefComposer.cs`
+- [X] T054 [US3] Implement budget reduction in the documented order, recording each `Reduction`, in `src/Backstory.Brief/BriefReducer.cs`
+- [X] T055 [US3] Write the footer: estimate, redaction count, and what was omitted — stated in the document because the agent is the party that needs to know its evidence is partial — in `src/Backstory.Brief/BriefComposer.cs`
+- [X] T056 [US3] Write the brief to `.backstory/briefs/<case-id>.md` behind a path guard that refuses any target outside `.backstory/`, in `src/Backstory.Cli/BriefWriter.cs`
+- [X] T057 [US3] Add `--brief` and `--budget` to the command surface, printing the brief to stdout, in `src/Backstory.Cli/`
+- [X] T058 [US3] Add `--deny-list` extending redaction with user literals and patterns, additive only — **there is still no way to disable masking** (FR-034) — in `src/Backstory.Cli/` and `src/Backstory.Resolution/Redactor.cs`
 
 **Checkpoint**: a complete brief for a real error, printed to stdout. Week 2's demonstrable outcome.
 

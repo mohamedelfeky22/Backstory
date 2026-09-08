@@ -2,31 +2,74 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://backstory.local/schemas/analysis-output-v1.json",
   "title": "Backstory Analysis Output",
-  "description": "Machine-readable result of `backstory analyze --json`. Stable contract consumed by the Week 1 corpus runner. Versioned by schema_version.",
+  "description": "Machine-readable result of `backstory analyze --json`. Stable contract consumed by the corpus runner. Versioned by schema_version. Version 2 adds raw_input, git_evidence and suspects for feature 002; version 1 documents are still valid documents, they simply predate those fields.",
   "type": "object",
-  "required": ["schema_version", "project", "kind", "frames", "windows", "redaction", "notices", "resolved_count"],
+  "required": [
+    "schema_version",
+    "project",
+    "kind",
+    "raw_input",
+    "frames",
+    "windows",
+    "redaction",
+    "notices",
+    "resolved_count",
+    "git_evidence",
+    "suspects"
+  ],
   "additionalProperties": false,
   "properties": {
     "schema_version": {
       "type": "integer",
-      "const": 1,
-      "description": "Bumped on any breaking change to this document."
+      "const": 2,
+      "description": "Bumped on any change to this document's shape. 1: feature 001. 2: feature 002 adds raw_input, git_evidence and suspects."
     },
     "project": {
       "type": "object",
-      "required": ["root", "is_git_working_tree", "detected_language", "build_system", "indexed_file_count"],
+      "required": [
+        "root",
+        "is_git_working_tree",
+        "detected_language",
+        "build_system",
+        "indexed_file_count"
+      ],
       "additionalProperties": false,
       "properties": {
-        "root": { "type": "string", "description": "Absolute path to the project root." },
-        "is_git_working_tree": { "type": "boolean", "description": "Presence only. No git command is executed in this feature." },
-        "detected_language": { "type": ["string", "null"] },
-        "build_system": { "type": ["string", "null"] },
-        "indexed_file_count": { "type": "integer", "minimum": 0, "description": "Files in the path index. A suspiciously low count signals an over-aggressive skip list." }
+        "root": {
+          "type": "string",
+          "description": "Absolute path to the project root."
+        },
+        "is_git_working_tree": {
+          "type": "boolean",
+          "description": "Presence only. No git command is executed in this feature."
+        },
+        "detected_language": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "build_system": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "indexed_file_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Files in the path index. A suspiciously low count signals an over-aggressive skip list."
+        }
       }
     },
     "kind": {
       "type": "string",
-      "enum": ["exception", "build", "test", "generic"],
+      "enum": [
+        "exception",
+        "build",
+        "test",
+        "generic"
+      ],
       "description": "Classification of the captured output (FR-004)."
     },
     "error": {
@@ -36,24 +79,46 @@
     "frames": {
       "type": "array",
       "description": "Ordered as they appeared in the input (FR-006).",
-      "items": { "$ref": "#/$defs/frame" }
+      "items": {
+        "$ref": "#/$defs/frame"
+      }
     },
     "windows": {
       "type": "array",
       "description": "One per resolved user-code frame, subject to the window cap.",
-      "items": { "$ref": "#/$defs/codeWindow" }
+      "items": {
+        "$ref": "#/$defs/codeWindow"
+      }
     },
     "redaction": {
       "type": "object",
-      "required": ["count", "by_kind"],
+      "required": [
+        "count",
+        "by_kind"
+      ],
       "additionalProperties": false,
       "properties": {
-        "count": { "type": "integer", "minimum": 0, "description": "Reported even when zero, so 'nothing withheld' is affirmative." },
+        "count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Reported even when zero, so 'nothing withheld' is affirmative."
+        },
         "by_kind": {
           "type": "object",
-          "additionalProperties": { "type": "integer", "minimum": 0 },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          },
           "propertyNames": {
-            "enum": ["connection_string", "bearer_token", "api_key", "url_credentials", "private_key", "jwt", "cloud_key"]
+            "enum": [
+              "connection_string",
+              "bearer_token",
+              "api_key",
+              "url_credentials",
+              "private_key",
+              "jwt",
+              "cloud_key"
+            ]
           }
         }
       }
@@ -61,41 +126,124 @@
     "notices": {
       "type": "array",
       "description": "Every cap that fired. Caps are never applied silently (R8).",
-      "items": { "$ref": "#/$defs/capNotice" }
+      "items": {
+        "$ref": "#/$defs/capNotice"
+      }
     },
     "resolved_count": {
       "type": "integer",
       "minimum": 0,
       "description": "Frames with a non-null resolved_path. Zero means exit code 1."
+    },
+    "raw_input": {
+      "type": "string",
+      "description": "The captured text, redacted. Retained so a reader can check what was parsed against what was supplied, and so the case store can record it."
+    },
+    "git_evidence": {
+      "type": "array",
+      "description": "What Git knows about each implicated file. Empty when Git was skipped or unavailable.",
+      "items": {
+        "$ref": "#/$defs/gitEvidence"
+      }
+    },
+    "suspects": {
+      "type": "array",
+      "description": "Resolved frames ranked by the Section 5.1 signal set, each carrying the signals that placed it. A suspect's score always equals the sum of its signals' weights.",
+      "items": {
+        "$ref": "#/$defs/suspect"
+      }
     }
   },
   "$defs": {
     "error": {
       "type": "object",
-      "required": ["type", "message"],
+      "required": [
+        "type",
+        "message"
+      ],
       "additionalProperties": false,
       "properties": {
-        "type": { "type": "string" },
-        "message": { "type": "string", "description": "Redacted before serialisation." },
-        "inner": { "$ref": "#/$defs/error", "description": "Chained via '--->'. Depth capped at 16." }
+        "type": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string",
+          "description": "Redacted before serialisation."
+        },
+        "inner": {
+          "$ref": "#/$defs/error",
+          "description": "Chained via '--->'. Depth capped at 16."
+        }
       }
     },
     "frame": {
       "type": "object",
-      "required": ["ordinal", "raw", "symbol", "raw_symbol", "file_ref", "line", "resolved_path", "is_user_code", "unresolved_reason"],
+      "required": [
+        "ordinal",
+        "raw",
+        "symbol",
+        "raw_symbol",
+        "file_ref",
+        "line",
+        "resolved_path",
+        "is_user_code",
+        "unresolved_reason"
+      ],
       "additionalProperties": false,
       "properties": {
-        "ordinal": { "type": "integer", "minimum": 0 },
-        "raw": { "type": "string", "description": "Original line, verbatim (FR-008)." },
-        "symbol": { "type": "string", "description": "Demangled where compiler-generated (FR-007)." },
-        "raw_symbol": { "type": "string", "description": "Pre-demangling, so demangling stays checkable." },
-        "file_ref": { "type": ["string", "null"], "description": "Path exactly as it appeared in the trace." },
-        "line": { "type": ["integer", "null"], "minimum": 1 },
-        "resolved_path": { "type": ["string", "null"], "description": "Absolute path on this machine." },
-        "is_user_code": { "type": "boolean", "description": "Derived: true iff resolved_path is non-null (R4). Never assigned independently." },
+        "ordinal": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "raw": {
+          "type": "string",
+          "description": "Original line, verbatim (FR-008)."
+        },
+        "symbol": {
+          "type": "string",
+          "description": "Demangled where compiler-generated (FR-007)."
+        },
+        "raw_symbol": {
+          "type": "string",
+          "description": "Pre-demangling, so demangling stays checkable."
+        },
+        "file_ref": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Path exactly as it appeared in the trace."
+        },
+        "line": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "resolved_path": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Absolute path on this machine."
+        },
+        "is_user_code": {
+          "type": "boolean",
+          "description": "Derived: true iff resolved_path is non-null (R4). Never assigned independently."
+        },
         "unresolved_reason": {
-          "type": ["string", "null"],
-          "enum": ["no_file_info", "ambiguous", "not_in_project", "file_unreadable", null]
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "no_file_info",
+            "ambiguous",
+            "not_in_project",
+            "file_unreadable",
+            null
+          ]
         }
       },
       "allOf": [
@@ -104,16 +252,28 @@
           "oneOf": [
             {
               "properties": {
-                "resolved_path": { "type": "string" },
-                "unresolved_reason": { "type": "null" },
-                "is_user_code": { "const": true }
+                "resolved_path": {
+                  "type": "string"
+                },
+                "unresolved_reason": {
+                  "type": "null"
+                },
+                "is_user_code": {
+                  "const": true
+                }
               }
             },
             {
               "properties": {
-                "resolved_path": { "type": "null" },
-                "unresolved_reason": { "type": "string" },
-                "is_user_code": { "const": false }
+                "resolved_path": {
+                  "type": "null"
+                },
+                "unresolved_reason": {
+                  "type": "string"
+                },
+                "is_user_code": {
+                  "const": false
+                }
               }
             }
           ]
@@ -122,38 +282,306 @@
     },
     "codeWindow": {
       "type": "object",
-      "required": ["frame_ordinal", "path", "start_line", "end_line", "focus_line", "lines", "beyond_eof", "encoding"],
+      "required": [
+        "frame_ordinal",
+        "path",
+        "start_line",
+        "end_line",
+        "focus_line",
+        "lines",
+        "beyond_eof",
+        "encoding"
+      ],
       "additionalProperties": false,
       "properties": {
-        "frame_ordinal": { "type": "integer", "minimum": 0 },
-        "path": { "type": "string", "description": "On-disk casing preserved, not the case-folded index form." },
-        "start_line": { "type": "integer", "minimum": 1 },
-        "end_line": { "type": "integer", "minimum": 1 },
-        "focus_line": { "type": "integer", "minimum": 1, "description": "The failing line (FR-016)." },
+        "frame_ordinal": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "path": {
+          "type": "string",
+          "description": "On-disk casing preserved, not the case-folded index form."
+        },
+        "start_line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "end_line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "focus_line": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The failing line (FR-016)."
+        },
         "lines": {
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["number", "text"],
+            "required": [
+              "number",
+              "text"
+            ],
             "additionalProperties": false,
             "properties": {
-              "number": { "type": "integer", "minimum": 1 },
-              "text": { "type": "string", "description": "Redacted before serialisation." }
+              "number": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "text": {
+                "type": "string",
+                "description": "Redacted before serialisation."
+              }
             }
           }
         },
-        "beyond_eof": { "type": "boolean", "description": "focus_line exceeds the file length (FR-015)." },
-        "encoding": { "type": "string", "enum": ["utf8", "utf8-bom", "utf16le", "utf16be", "fallback"] }
+        "beyond_eof": {
+          "type": "boolean",
+          "description": "focus_line exceeds the file length (FR-015)."
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf8",
+            "utf8-bom",
+            "utf16le",
+            "utf16be",
+            "fallback"
+          ]
+        }
       }
     },
     "capNotice": {
       "type": "object",
-      "required": ["cap", "limit", "detail"],
+      "required": [
+        "cap",
+        "limit",
+        "detail"
+      ],
       "additionalProperties": false,
       "properties": {
-        "cap": { "type": "string", "enum": ["total_input", "line_length", "frame_count", "window_count", "file_size"] },
-        "limit": { "type": "integer", "minimum": 1 },
-        "detail": { "type": "string" }
+        "cap": {
+          "type": "string",
+          "enum": [
+            "total_input",
+            "line_length",
+            "frame_count",
+            "window_count",
+            "file_size"
+          ]
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "detail": {
+          "type": "string"
+        }
+      }
+    },
+    "gitEvidence": {
+      "type": "object",
+      "required": [
+        "path",
+        "availability",
+        "recent_commits"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "availability": {
+          "type": "string",
+          "enum": [
+            "available",
+            "not_a_repository",
+            "git_not_found",
+            "query_failed",
+            "timed_out"
+          ]
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Required whenever availability is not 'available'. An absence is always explained rather than left looking like an empty result."
+        },
+        "attribution": {
+          "$ref": "#/$defs/lineAttribution"
+        },
+        "recent_commits": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/commitSummary"
+          }
+        },
+        "working_change": {
+          "$ref": "#/$defs/workingChange"
+        }
+      }
+    },
+    "lineAttribution": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "commit",
+        "author",
+        "authored_at",
+        "summary",
+        "is_uncommitted"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "commit": {
+          "type": "string"
+        },
+        "author": {
+          "type": "string",
+          "description": "Redacted, like any other captured text."
+        },
+        "authored_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "is_uncommitted": {
+          "type": "boolean",
+          "description": "Git attributes an uncommitted line to the all-zero commit; this surfaces that as a fact rather than as forty zeroes."
+        }
+      }
+    },
+    "commitSummary": {
+      "type": "object",
+      "required": [
+        "commit",
+        "author",
+        "authored_at",
+        "subject"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "commit": {
+          "type": "string"
+        },
+        "author": {
+          "type": "string"
+        },
+        "authored_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "subject": {
+          "type": "string"
+        }
+      }
+    },
+    "workingChange": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "has_changes",
+        "touches_failing_line",
+        "diff",
+        "diff_truncated"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "has_changes": {
+          "type": "boolean"
+        },
+        "touches_failing_line": {
+          "type": "boolean",
+          "description": "True only when the failing line is an ADDED line in the diff. Context lines inside a hunk do not count: Section 5.1 pays a higher band for the line itself changing than for the file changing, and conflating them collapses the two."
+        },
+        "diff": {
+          "type": "string"
+        },
+        "diff_truncated": {
+          "type": "boolean"
+        }
+      }
+    },
+    "signal": {
+      "type": "object",
+      "required": [
+        "kind",
+        "weight",
+        "detail"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "failing_line_in_working_diff",
+            "solved_before_in_project",
+            "resolves_into_project",
+            "file_has_uncommitted_changes",
+            "committed_within_24h",
+            "dependency_changed_since_commit"
+          ],
+          "description": "The closed set of Build Spec Section 5.1. Adding a member is a specification change, not an implementation detail."
+        },
+        "weight": {
+          "type": "integer"
+        },
+        "detail": {
+          "type": "string",
+          "description": "The sentence a developer reads and can disagree with."
+        }
+      }
+    },
+    "suspect": {
+      "type": "object",
+      "required": [
+        "frame_ordinal",
+        "path",
+        "line",
+        "symbol",
+        "signals",
+        "score",
+        "rank"
+      ],
+      "additionalProperties": false,
+      "description": "INVARIANT: score equals the sum of its signals' weights, exactly. A score exceeding its stated reasons is a confidence value in disguise, which FR-013 forbids.",
+      "properties": {
+        "frame_ordinal": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute."
+        },
+        "line": {
+          "type": "integer"
+        },
+        "symbol": {
+          "type": "string"
+        },
+        "signals": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/signal"
+          }
+        },
+        "score": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rank": {
+          "type": "integer",
+          "minimum": 1
+        }
       }
     }
   }

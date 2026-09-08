@@ -9,7 +9,7 @@ public sealed record AnalysisResult
     /// Version of the JSON output contract in contracts/analysis-output.schema.json.
     /// Bumped on any breaking change.
     /// </summary>
-    public const int CurrentSchemaVersion = 1;
+    public const int CurrentSchemaVersion = 2;
 
     [JsonPropertyName("schema_version")]
     public int SchemaVersion { get; init; } = CurrentSchemaVersion;
@@ -19,6 +19,18 @@ public sealed record AnalysisResult
 
     [JsonPropertyName("kind")]
     public required CaptureKind Kind { get; init; }
+
+    /// <summary>
+    /// The captured text, redacted.
+    /// </summary>
+    /// <remarks>
+    /// Retained for two reasons: FR-008's promise that a developer can always check
+    /// what was parsed against what they supplied, and Build Spec Section 10, whose
+    /// cases table records it. Redacted before it is stored or displayed, like every
+    /// other piece of captured text.
+    /// </remarks>
+    [JsonPropertyName("raw_input")]
+    public string RawInput { get; init; } = string.Empty;
 
     /// <summary>Absent for output carrying no exception; the schema allows omission.</summary>
     [JsonPropertyName("error")]
