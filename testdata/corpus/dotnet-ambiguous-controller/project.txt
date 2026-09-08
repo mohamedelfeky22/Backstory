@@ -1,0 +1,12 @@
+# Synthetic tree standing in for the Movies solution.
+# THE POINT OF THIS SAMPLE: two projects each own a Controllers/HomeController.cs.
+# The frame path C:\build\src\Controllers\HomeController.cs shares exactly two
+# trailing segments with BOTH of them, so neither is a better match. The resolver
+# must refuse to choose rather than pick one.
+Movies.sln
+src/Movies.Web/Controllers/HomeController.cs
+src/Movies.Web/Controllers/MoviesController.cs
+src/Movies.Web/Program.cs
+src/Movies.Admin/Controllers/HomeController.cs
+src/Movies.Admin/Program.cs
+src/Movies.Domain/Services/RecommendationEngine.cs

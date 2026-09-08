@@ -1,9 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Backstory.Analysis;
 using Backstory.Domain;
 using Backstory.Parsing.Capture;
-using Backstory.Parsing.DotNet;
-using Backstory.Parsing.Generic;
 using Backstory.Resolution;
 
 namespace Backstory.Tests;
@@ -15,6 +14,19 @@ public sealed record Expectation
     [JsonPropertyName("errorType")] public string ErrorType { get; init; } = "";
     [JsonPropertyName("topUserFrame")] public TopFrame? TopUserFrame { get; init; }
     [JsonPropertyName("notes")] public string Notes { get; init; } = "";
+
+    /// <summary>
+    /// Optional exact counts of unresolved frames by reason, keyed by wire name.
+    /// </summary>
+    /// <remarks>
+    /// Without this, a sample where nothing resolves cannot say <em>why</em> nothing
+    /// resolved, and "refused to guess between two candidates" is indistinguishable
+    /// from "never found the file". Those are opposite outcomes: the first is the
+    /// behaviour FR-013 demands and the second would be a defect. The ambiguity
+    /// sample exists to prove the first, so it has to be able to assert it.
+    /// </remarks>
+    [JsonPropertyName("unresolvedReasonCounts")]
+    public Dictionary<string, int>? UnresolvedReasonCounts { get; init; }
 }
 
 /// <summary>
@@ -93,6 +105,51 @@ public sealed class CorpusTests
     }
 
     /// <summary>
+    /// Where a sample states exact unresolved-reason counts, they must match. This is
+    /// what lets a sample prove the resolver refused to choose rather than merely
+    /// failed to find.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(SampleNames))]
+    public void ReportsTheExpectedUnresolvedReasons(string name)
+    {
+        var (frames, expectation) = RunSample(name);
+        if (expectation.UnresolvedReasonCounts is not { Count: > 0 } expected)
+        {
+            return;
+        }
+
+        var actual = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var frame in frames)
+        {
+            if (frame.UnresolvedReason is not { } reason)
+            {
+                continue;
+            }
+
+            var key = WireName(reason);
+            actual[key] = actual.GetValueOrDefault(key) + 1;
+        }
+
+        foreach (var (reason, count) in expected)
+        {
+            Assert.True(
+                actual.GetValueOrDefault(reason) == count,
+                $"expected {count} frame(s) with reason '{reason}', got {actual.GetValueOrDefault(reason)}. "
+                + $"Actual: {string.Join(", ", actual.Select(kv => $"{kv.Key}={kv.Value}"))}");
+        }
+    }
+
+    private static string WireName(UnresolvedReason reason) => reason switch
+    {
+        UnresolvedReason.NoFileInfo => "no_file_info",
+        UnresolvedReason.Ambiguous => "ambiguous",
+        UnresolvedReason.NotInProject => "not_in_project",
+        UnresolvedReason.FileUnreadable => "file_unreadable",
+        _ => reason.ToString(),
+    };
+
+    /// <summary>
     /// The corpus size gate, kept separate so a thin corpus fails loudly rather than
     /// letting a handful of passing samples look like success. A gate that passes
     /// with six samples is not a gate.
@@ -129,9 +186,8 @@ public sealed class CorpusTests
         var index = FileIndex.FromManifest(FakeRoot, manifest);
         var captured = Capturer.Capture(trace);
 
-        var frames = captured.Kind == CaptureKind.Exception
-            ? DotNetStackTraceParser.Parse(captured.Cleaned).Frames
-            : PathLineExtractor.Extract(captured.Cleaned);
+        // The production router, not a copy of it. See CaptureRouter.
+        var frames = CaptureRouter.Parse(captured).Frames;
 
         return (FrameResolver.Resolve(index, frames), expectation);
     }

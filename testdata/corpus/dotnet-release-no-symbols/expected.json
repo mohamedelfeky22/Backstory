@@ -1,0 +1,11 @@
+{
+  "source": "HealthRecordApp, real release-build failure with no debug symbols, supplied by the repository owner 2026-09-08",
+  "confirmedBy": "human",
+  "kind": "exception",
+  "errorType": "System.NullReferenceException",
+  "topUserFrame": null,
+  "unresolvedReasonCounts": {
+    "no_file_info": 6
+  },
+  "notes": "A release build strips the location tail, so not one of the six frames carries a path or line - including the two that are unmistakably the developer's own code by namespace. Nothing can resolve, and saying so plainly is the whole job here: SC-008 requires a clear statement and a non-zero exit rather than a crash or an empty screen. The sample also pins a rule that is easy to erode. Two frames begin with HealthRecordApp., and it would be tempting to mark them user code on the strength of the namespace; the resolver must not, because IsUserCode is derived from successful resolution and nothing else (R4). A namespace is a guess about ownership, a resolved path is a fact about this machine, and only the second earns the label. Provenance: trace from the repository owner; the expectation follows from the trace, which contains no location to resolve against."
+}

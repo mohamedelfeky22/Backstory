@@ -1,0 +1,16 @@
+{
+  "source": "UnitTesting-Example, real xUnit assertion failure supplied by the repository owner 2026-09-08",
+  "confirmedBy": "human",
+  "kind": "test",
+  "errorType": null,
+  "topUserFrame": {
+    "path": "tests/PatientControllerTests.cs",
+    "line": 45,
+    "symbol": "UnitTesting_Example.Controllers.PatientControllerTests.GetPatient_ReturnsOk_WhenExists"
+  },
+  "unresolvedReasonCounts": {
+    "no_file_info": 2,
+    "not_in_project": 4
+  },
+  "notes": "Classified as 'test' rather than 'exception', and that difference exposed a routing defect: only exception output was offered to the reference-language parser, so a failing xUnit test - which prints exactly the same 'in <path>:line N' tail - went to the generic extractor, which cannot read that tail, and resolved zero frames. The parser is now tried for exception, test and build alike, with the generic extractor as the fallback for other ecosystems. The four Xunit.Sdk frames are the instructive part. They DO carry locations, pointing into xUnit's own source at /_/src/xunit.execution/..., and they must not resolve: they are real paths from a real build of somebody else's library, and treating a path as user code merely because it exists would put framework internals at the top of the suspect list. They are correctly reported as not_in_project, which is a different and more honest answer than no_file_info. Provenance: trace from the repository owner; top-frame expectation derived by reading it."
+}

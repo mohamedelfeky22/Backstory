@@ -18,7 +18,14 @@ public static partial class DotNetStackTraceParser
     /// An exception header: a dotted type, a colon, a message. The optional "---&gt;"
     /// prefix introduces an inner exception.
     /// </summary>
-    [GeneratedRegex(@"^\s*(?:--->\s*)?((?:[A-Za-z_]\w*\.)+[A-Za-z_]\w*(?:\+\w+)?)\s*:\s*(.*)$")]
+    /// <remarks>
+    /// The optional parenthesised group before the colon carries an error code, which
+    /// several widely-used libraries emit: "Npgsql.NpgsqlException (0x80004005):" and
+    /// "System.Net.Sockets.SocketException (111):". Without it the header did not match
+    /// at all, so a real CI failure was classified as generic output and resolved
+    /// nothing.
+    /// </remarks>
+    [GeneratedRegex(@"^\s*(?:--->\s*)?((?:[A-Za-z_]\w*\.)+[A-Za-z_]\w*(?:\+\w+)?)(?:\s*\([^)]*\))?\s*:\s*(.*)$")]
     private static partial Regex Header();
 
     /// <summary>

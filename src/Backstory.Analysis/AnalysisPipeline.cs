@@ -29,7 +29,7 @@ public static class AnalysisPipeline
         var captured = Capturer.Capture(options.Input);
         var redactor = new Redactor();
 
-        var parsed = ParseCaptured(captured);
+        var parsed = CaptureRouter.Parse(captured);
 
         var frames = FrameResolver.Resolve(index, parsed.Frames);
 
@@ -65,22 +65,7 @@ public static class AnalysisPipeline
         };
     }
 
-    /// <summary>Dispatches to a parser based on what the output looks like.</summary>
-    /// <remarks>
-    /// A plain switch calling a concrete method. There is deliberately no parser
-    /// interface, no registry and no plugin table: FR-018 and Principle IX forbid
-    /// designing that abstraction before a second reference language exists to shape
-    /// it. When one is added, that is when the contract gets designed.
-    /// </remarks>
-    private static ParseOutcome ParseCaptured(CapturedOutput captured) => captured.Kind switch
-    {
-        CaptureKind.Exception => DotNetStackTraceParser.Parse(captured.Cleaned),
-
-        // Build output, test output and anything unrecognised go through the
-        // path:line fallback, which handles a surprising share of them.
-        _ => new ParseOutcome(null, PathLineExtractor.Extract(captured.Cleaned), false),
-    };
-
+    /// <summary>Masks secrets in the verbatim text carried by each frame.</summary>
     private static IReadOnlyList<Frame> MaskFrameText(Redactor redactor, IReadOnlyList<Frame> frames)
     {
         var masked = new List<Frame>(frames.Count);

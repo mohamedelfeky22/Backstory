@@ -25,7 +25,14 @@ internal static partial class Classifier
     ];
 
     /// <summary>"Namespace.Type: message" at the start of a line.</summary>
-    [GeneratedRegex(@"^\s*(?:[\w.]+\.)+\w*(?:Exception|Error)\b\s*:", RegexOptions.Multiline)]
+    /// <remarks>
+    /// The optional parenthesised group before the colon carries an error code:
+    /// "Npgsql.NpgsqlException (0x80004005):" and "SocketException (111):" are both
+    /// ordinary output. Without it a real CI failure fell through to generic, whose
+    /// extractor cannot read the "in &lt;path&gt;:line N" tail, so the trace resolved
+    /// nothing at all.
+    /// </remarks>
+    [GeneratedRegex(@"^\s*(?:[\w.]+\.)+\w*(?:Exception|Error)\b(?:\s*\([^)]*\))?\s*:", RegexOptions.Multiline)]
     private static partial Regex ExceptionHeader();
 
     /// <summary>An indented frame-shaped line.</summary>

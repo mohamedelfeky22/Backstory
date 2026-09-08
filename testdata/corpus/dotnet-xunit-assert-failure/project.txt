@@ -1,0 +1,7 @@
+# Synthetic tree standing in for the UnitTesting-Example checkout.
+# The xUnit frames carry real locations, but they point into xUnit's own source
+# (/_/src/xunit.execution/...), which is not in this project and must not resolve.
+UnitTesting-Example.sln
+src/PatientController.cs
+tests/PatientControllerTests.cs
+tests/UnitTesting-Example.Tests.csproj

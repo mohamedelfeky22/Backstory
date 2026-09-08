@@ -80,7 +80,7 @@ than a crash or an empty result, and a corpus with no negative cases cannot test
 
 ## Current contents
 
-Twelve admissible samples against the thirty SC-003 requires.
+Sixteen admissible samples against the thirty SC-003 requires.
 
 | Sample | Language | What it exercises |
 |---|---|---|
@@ -90,33 +90,39 @@ Twelve admissible samples against the thirty SC-003 requires.
 | `dotnet-local-function` | C# | `g__inner|N_M` local function frame |
 | `dotnet-inner-exception` | C# | `--->` inner-exception chain |
 | `framework-only` | C# | Nothing should resolve (SC-008 negative case) |
-| `dotnet-ef-concurrency` | C# | **Deep framework stack**: 10 frames, 3 of them the developer's. EF Core + ASP.NET noise, plus a `lambda_method15` dispatch stub |
-| `dotnet-linq-lambda-nullref` | C# | Throw site inside a closure; same file resolved at two different lines |
-| `dotnet-container-posix-paths` | C# | **POSIX container paths** (`/app/...`) remapped onto a Windows checkout, with a `Program.cs` decoy |
+| `dotnet-ef-concurrency` | C# | Deep framework stack: 10 frames, 3 the developer's, plus a `lambda_method15` dispatch stub |
+| `dotnet-linq-lambda-nullref` | C# | Throw site inside a closure; same file resolved at two lines |
+| `dotnet-container-posix-paths` | C# | POSIX container paths (`/app/...`) remapped onto a Windows checkout |
+| `dotnet-ambiguous-controller` | C# | **Genuine tie.** Two projects own `Controllers/HomeController.cs`; the resolver must refuse to choose |
+| `dotnet-release-no-symbols` | C# | **Release build.** No frame carries a path; namespace must not be mistaken for ownership |
+| `dotnet-ci-github-actions` | C# | **CI runner paths** (`/home/runner/work/<repo>/<repo>/...`) and an error code in the header |
+| `dotnet-xunit-assert-failure` | C# | **Test-runner output.** Classifies as `test`; xUnit's own frames carry real paths that must not resolve |
 | `generic-python-keyerror` | Python | `File "path", line N` quoted form |
 | `generic-python-syntaxerror` | Python | Relative path, interpreter-internal frames |
 | `generic-node-typeerror` | Node | `path:line:col`, `node:internal/*` frames |
 
-Every one came from a program that genuinely crashed; none was hand-written. The three
-`dotnet-ef-concurrency`, `dotnet-linq-lambda-nullref` and `dotnet-container-posix-paths`
-samples were supplied from real repositories (HealthRecordApp, Movies, DbUpDemo).
+Every one came from a program that genuinely crashed; none was hand-written. The seven
+`dotnet-*` samples beyond the first six were supplied from real repositories
+(HealthRecordApp, Movies, DbUpDemo, UnitTesting-Example).
 
-Two of them earned their place immediately by exposing defects no synthetic trace had:
-the EF stack revealed that frames without a dotted symbol were being dropped entirely,
-and the container trace was the first real test of the build-path remapping in R3.
+Four of them found defects on arrival, which is the whole argument for the admissibility
+rule. Between them they exposed frames being dropped for want of a namespace, an error
+code in a header defeating classification, .NET test output never reaching the .NET
+parser, and the corpus harness carrying its own copy of the routing it was supposed to
+be testing. No synthetic trace had found any of these, because a trace you write by hand
+is a trace shaped by what you already believe.
 
-**Still needed: 18 more.** The remaining gaps, in rough order of value:
+**Still needed: 14 more.** The shapes most worth capturing next:
 
-- **A genuine ambiguity.** A solution with two files whose paths tie at the longest
-  suffix, so the refusal to guess is exercised on real output rather than only in a
-  unit test. The `Program.cs` decoy in `dotnet-container-posix-paths` is disambiguated
-  by a longer match, so it proves the opposite case.
-- **A release build with no debug symbols**, where user-code frames carry no location
-  and `no_file_info` is the correct answer for the developer's own code.
-- **A CI build-agent trace** (`/home/runner/work/...`, `C:gent\_work\...`) to sit
-  alongside the container case.
-- **A test-runner failure** (xUnit/NUnit), which classifies as `test` rather than
-  `exception` and takes a different path through the pipeline.
+- **Top-level statements** (`Program.<Main>$(String[] args)`), the .NET 6+ default, whose
+  mangled entry point the demangler has never seen.
+- **A .NET Framework 4.8 trace**, where async frames still print as
+  `<M>d__N.MoveNext()`. Modern .NET unwinds them, so that demangling path is currently
+  exercised only by unit tests.
+- **A trace carrying a secret** — a connection string in an exception message — so
+  redaction is proven end to end on real output rather than in isolation.
+- **A three-deep inner-exception chain**, since every sample so far stops at two.
+- **A file that moved after the crash**, producing `file_unreadable` from real use.
 
 ## Naming
 

@@ -1,0 +1,9 @@
+# Synthetic tree standing in for the DbUpDemo checkout.
+# The trace carries GitHub Actions runner paths:
+#   /home/runner/work/DbUpDemo/DbUpDemo/src/...
+# Note the doubled repository name, which is how Actions lays out a checkout.
+DbUpDemo.sln
+src/Program.cs
+src/Runners/MigrationRunner.cs
+src/DbUpDemo.csproj
+scripts/001_Init.sql

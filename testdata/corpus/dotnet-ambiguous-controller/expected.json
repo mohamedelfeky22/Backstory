@@ -1,0 +1,12 @@
+{
+  "source": "Movies, real ASP.NET view-resolution failure supplied by the repository owner 2026-09-08",
+  "confirmedBy": "human",
+  "kind": "exception",
+  "errorType": "System.InvalidOperationException",
+  "topUserFrame": null,
+  "unresolvedReasonCounts": {
+    "ambiguous": 1,
+    "no_file_info": 11
+  },
+  "notes": "The sample the corpus most needed, and the only one that tests the decision at the heart of the product. The solution has two projects that each own a Controllers/HomeController.cs, and the frame path C:\\build\\src\\Controllers\\HomeController.cs shares exactly two trailing segments with both. Neither is a better match, so the resolver reports 'ambiguous' instead of picking one. topUserFrame is null and that is the correct answer: a plausible wrong file would send the developer, and later the agent, to source that never ran, which is the failure this product exists to remove. The unresolvedReasonCounts entry is what makes the sample meaningful - without it, refusing to choose would be indistinguishable from never finding the file, and those are opposite outcomes. Provenance: trace from the repository owner; the ambiguity expectation follows from the manifest, which is annotated to say why."
+}

@@ -1,0 +1,15 @@
+{
+  "source": "DbUpDemo, real GitHub Actions runner failure connecting to Postgres, supplied by the repository owner 2026-09-08",
+  "confirmedBy": "human",
+  "kind": "exception",
+  "errorType": "Npgsql.NpgsqlException",
+  "topUserFrame": {
+    "path": "src/Runners/MigrationRunner.cs",
+    "line": 34,
+    "symbol": "DbUpDemo.Runners.MigrationRunner.CheckConnection"
+  },
+  "unresolvedReasonCounts": {
+    "no_file_info": 8
+  },
+  "notes": "The CI case, and it exposed a defect on arrival. The header reads 'Npgsql.NpgsqlException (0x80004005):' - an error code between the type name and the colon - which the header pattern did not allow, so the trace was classified as generic output and resolved zero frames. Parenthesised codes are ordinary: the inner SocketException (111) carries one too. Paths are GitHub Actions runner paths, /home/runner/work/DbUpDemo/DbUpDemo/src/..., with the repository name doubled the way an Actions checkout lays it out; they remap onto a Windows checkout by longest trailing-segment match. Worth noting one cosmetic limit rather than leaving it to be rediscovered: frame 6 is 'Npgsql.NpgsqlConnection.<>c__DisplayClass32_0.<<Open>g__OpenAsync|0>d.MoveNext()', a state machine wrapping a local function, and the demangler unwraps the display class but leaves the nested part intact. It carries no location, so nothing is lost but readability. Provenance: trace from the repository owner; top-frame expectation derived by reading it."
+}

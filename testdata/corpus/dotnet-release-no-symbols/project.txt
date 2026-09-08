@@ -1,0 +1,8 @@
+# Synthetic tree standing in for the HealthRecordApp checkout.
+# Every file the trace names exists here; none is reachable, because a release
+# build without debug symbols emits no path or line to resolve against.
+HealthRecordApp.sln
+Api/Controllers/BillingController.cs
+Core/Services/BillingService.cs
+Core/Entities/Patient.cs
+Infrastructure/Data/AppDbContext.cs
