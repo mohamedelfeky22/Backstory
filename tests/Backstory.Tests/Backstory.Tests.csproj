@@ -12,6 +12,12 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Test-only. The analysis document's contract is a JSON Schema file, and a test
+         that re-lists its field names by hand is how that schema stayed at version 1
+         while the code emitted five properties it did not declare. This evaluates the
+         real file. It never ships: the product has no dependency on it, and this
+         project is excluded from AOT. -->
+    <PackageReference Include="JsonSchema.Net" Version="9.4.0" />
     <PackageReference Include="coverlet.collector" Version="6.0.4" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="xunit" Version="2.9.3" />

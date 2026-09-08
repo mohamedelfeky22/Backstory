@@ -530,8 +530,12 @@
           "description": "Redacted, like any other captured text."
         },
         "authored_at": {
-          "type": "string",
-          "format": "date-time"
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "description": "Null when is_uncommitted is true. Git answers this for an uncommitted line by reporting the clock, which would make two runs a second apart disagree; a working-copy line has no authored time."
         },
         "summary": {
           "type": "string"

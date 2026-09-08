@@ -63,13 +63,20 @@ public static class GitEvidenceReader
 
         var root = probe.RepositoryRoot!;
         var since = options.Now - options.RecencyWindow;
+
+        // The clock starts here, not after the two reads below. They are part of the
+        // stage and can be the slow part of it on a large repository, so excluding
+        // them would have made the budget measure less than it promised.
+        var stopwatch = Stopwatch.StartNew();
+
         // One read of the whole working diff, split per file, rather than two
         // subprocess spawns each. At the window cap that is fifty spawns saved, and
         // measurement showed spawns were the entire cost of this stage.
         var diffs = WorkingDiffIndex.Read(root);
         var history = CommitHistoryIndex.Read(root, targets.Select(t => t.Path).ToList(), since);
 
-        var stopwatch = Stopwatch.StartNew();
+        var blames = Blame(root, targets, stopwatch, options.StageBudget);
+
         var evidence = new List<GitEvidence>(targets.Count);
         var notices = new List<CapNotice>();
 
@@ -77,9 +84,11 @@ public static class GitEvidenceReader
         var historyTruncated = 0;
         var diffTruncated = 0;
 
-        foreach (var (path, line) in targets)
+        for (var i = 0; i < targets.Count; i++)
         {
-            if (stopwatch.Elapsed > options.StageBudget)
+            var (path, line) = targets[i];
+
+            if (blames[i] is not { } blame)
             {
                 skipped++;
                 evidence.Add(new GitEvidence
@@ -91,9 +100,27 @@ public static class GitEvidenceReader
                 continue;
             }
 
-            var attribution = BlameReader.Read(root, path, line);
             var (commits, moreCommits) = history.For(root, path);
             var change = diffs.For(root, path, line);
+
+            if (blame.Attribution is null && commits.Count == 0 && !change.HasChanges)
+            {
+                // Git answered nothing at all about this file. Reporting that as
+                // "available" would make an untracked file look like a file nobody has
+                // touched in a week, which is the confusion GitAvailability exists to
+                // prevent. Anything Git *did* say keeps its record below, unchanged:
+                // this branch is only for a genuinely empty answer.
+                var (availability, reason) = ExplainSilence(probe.HasCommits, blame.Outcome);
+
+                evidence.Add(new GitEvidence
+                {
+                    Path = path,
+                    Availability = availability,
+                    Reason = reason,
+                });
+
+                continue;
+            }
 
             if (moreCommits)
             {
@@ -109,7 +136,7 @@ public static class GitEvidenceReader
             {
                 Path = path,
                 Availability = GitAvailability.Available,
-                Attribution = attribution,
+                Attribution = blame.Attribution,
                 RecentCommits = commits,
                 WorkingChange = change,
             });
@@ -117,6 +144,90 @@ public static class GitEvidenceReader
 
         AddNotices(notices, skipped, historyTruncated, diffTruncated);
         return (evidence, notices);
+    }
+
+    /// <summary>
+    /// Attributes every failing line, several at a time.
+    /// </summary>
+    /// <remarks>
+    /// Blame is the one query here that cannot be batched: attributing a single line
+    /// is inherently per-file-per-line, so it stayed at one subprocess spawn each when
+    /// the diff and history reads were folded into one apiece. That left it as the
+    /// whole remaining cost of the stage, and a spawn on Windows is tens of
+    /// milliseconds — measured at 43 ms on one machine and 61 ms on the same machine
+    /// under load. At the 25-frame window cap the difference decided whether SC-012
+    /// was met, which is not a property that should depend on what else the developer
+    /// has running.
+    /// <para>
+    /// A spawn is almost entirely waiting, so running several at once costs little and
+    /// saves most of the wall clock. Concurrency is deliberately structured in ordered
+    /// waves rather than as one unordered fan-out: if the budget runs out it is always
+    /// a suffix of the targets that goes unattributed, exactly as it was when this ran
+    /// one file at a time. Which files lose evidence stays a function of their order,
+    /// not of which thread happened to finish first.
+    /// </para>
+    /// </remarks>
+    private static BlameResult?[] Blame(
+        string root,
+        IReadOnlyList<(string Path, int Line)> targets,
+        Stopwatch stopwatch,
+        TimeSpan budget)
+    {
+        // Fixed rather than taken from the processor count: the wave boundary decides
+        // where a spent budget cuts, and that should not differ between two developers
+        // looking at the same repository.
+        const int Concurrency = 8;
+
+        var blames = new BlameResult?[targets.Count];
+
+        for (var start = 0; start < targets.Count; start += Concurrency)
+        {
+            if (stopwatch.Elapsed > budget)
+            {
+                break;
+            }
+
+            var end = Math.Min(start + Concurrency, targets.Count);
+
+            Parallel.For(start, end, i =>
+            {
+                blames[i] = BlameReader.Read(root, targets[i].Path, targets[i].Line);
+            });
+        }
+
+        return blames;
+    }
+
+    /// <summary>
+    /// Names the reason Git had nothing to say about a file.
+    /// </summary>
+    /// <remarks>
+    /// Three causes, and a developer acts differently on each: a repository with no
+    /// commits means there is no history to consult yet, an untracked file means the
+    /// evidence would appear after a <c>git add</c>, and a timeout means it is there
+    /// and we stopped looking. The last of the three is the only one that is our
+    /// fault, and lumping them together would hide it.
+    /// </remarks>
+    private static (GitAvailability Availability, string Reason) ExplainSilence(
+        bool repositoryHasCommits, GitOutcome outcome)
+    {
+        if (outcome == GitOutcome.TimedOut)
+        {
+            return (GitAvailability.TimedOut, "git did not respond within the time budget");
+        }
+
+        if (outcome == GitOutcome.GitNotFound)
+        {
+            return (GitAvailability.GitNotFound, "the git binary could not be started");
+        }
+
+        if (!repositoryHasCommits)
+        {
+            return (GitAvailability.QueryFailed, "this repository has no commits yet, so there is no history to read");
+        }
+
+        return (GitAvailability.QueryFailed,
+            "git has nothing recorded for this file: it is not tracked, or the failing line is outside it");
     }
 
     /// <summary>

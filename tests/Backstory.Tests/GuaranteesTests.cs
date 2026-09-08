@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Backstory.Analysis;
 using Backstory.Domain;
@@ -80,6 +82,90 @@ public sealed class GuaranteesTests : IDisposable
             var result = AnalysisPipeline.Run(Options());
             renders.Add(JsonSerializer.Serialize(result, AnalysisJsonContext.Default.AnalysisResult));
         }
+
+        Assert.All(renders, render => Assert.Equal(renders[0], render));
+    }
+
+    /// <summary>
+    /// The same guarantee where it is actually at risk: FR-035 and SC-013 with the
+    /// Git stage running.
+    /// </summary>
+    /// <remarks>
+    /// The test above runs with both stateful stages switched off, which is the least
+    /// interesting path — a pure function over a file index was never the thing likely
+    /// to vary. Git is. It reports commit dates, it decides what counts as recent, it
+    /// spawns processes whose output arrives in whatever order the operating system
+    /// feels like, and blame now runs several files at a time. Every one of those is a
+    /// way for two runs over one repository to disagree.
+    /// <para>
+    /// The clock is the reason this is testable at all. Recency signals are relative to
+    /// an instant, and a stage that read the clock itself would produce a different
+    /// document every time the minute rolled over — so the instant is an input, fixed
+    /// here, and identical output becomes a claim that can be checked rather than
+    /// hoped for.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void ProducesIdenticalOutputWithGitEnabled()
+    {
+        using var repo = new GitRepositoryFixture();
+        Assert.True(repo.GitAvailable, "git is not on PATH; this test is about the git stage.");
+
+        const string before = "namespace Sample;\n\npublic sealed class Service\n{\n    public string Go() => null!;\n}\n";
+        const string after = "namespace Sample;\n\npublic sealed class Service\n{\n    public string Go() => null!.ToString();\n}\n";
+        const string edited = "namespace Sample;\n\npublic sealed class Service\n{\n    public string Go() => null!.ToString(); // edited\n}\n";
+
+        const int fileCount = 12;
+
+        // Several files, so the concurrent blame waves have something to reorder, and
+        // two commits, so history has something to sort.
+        for (var i = 0; i < fileCount; i++)
+        {
+            repo.Write($"src/Service{i}.cs", before);
+        }
+
+        repo.Commit("initial");
+
+        for (var i = 0; i < fileCount; i++)
+        {
+            repo.Write($"src/Service{i}.cs", after);
+        }
+
+        repo.Commit("second pass");
+
+        // And an uncommitted edit, so the working-diff path is exercised rather than
+        // skipped — it is the highest-weight signal and the one most able to vary.
+        repo.Write("src/Service0.cs", edited);
+
+        var trace = new StringBuilder("System.NullReferenceException: boom\n");
+        for (var i = 0; i < fileCount; i++)
+        {
+            trace.Append(CultureInfo.InvariantCulture, $"   at Sample.Service.Go() in /build/src/Service{i}.cs:line 5\n");
+        }
+
+        var options = new AnalysisOptions
+        {
+            ProjectRoot = repo.Root,
+            Input = trace.ToString(),
+            Context = 3,
+            Now = TestClock,
+            IncludeGit = true,
+            IncludeMemory = false,
+        };
+
+        var renders = new List<string>();
+
+        for (var i = 0; i < 5; i++)
+        {
+            var result = AnalysisPipeline.Run(options);
+            renders.Add(JsonSerializer.Serialize(result, AnalysisJsonContext.Default.AnalysisResult));
+        }
+
+        // Not vacuous: the runs being compared have to have gathered evidence and
+        // ranked something, or five identical empty documents would pass.
+        var first = JsonDocument.Parse(renders[0]).RootElement;
+        Assert.Equal(fileCount, first.GetProperty("git_evidence").GetArrayLength());
+        Assert.True(first.GetProperty("suspects").GetArrayLength() > 0);
 
         Assert.All(renders, render => Assert.Equal(renders[0], render));
     }

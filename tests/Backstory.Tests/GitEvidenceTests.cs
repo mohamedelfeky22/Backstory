@@ -36,7 +36,7 @@ public sealed class GitEvidenceTests : IDisposable
         var file = _repo.Write("src/Order.cs", "class Order\n{\n    void Go() { }\n}\n");
         _repo.Commit("add order");
 
-        var attribution = BlameReader.Read(_repo.Root, file, 3);
+        var attribution = BlameReader.Read(_repo.Root, file, 3).Attribution;
 
         Assert.NotNull(attribution);
         Assert.False(attribution!.IsUncommitted);
@@ -57,7 +57,7 @@ public sealed class GitEvidenceTests : IDisposable
         _repo.Commit("add order");
         _repo.Write("src/Order.cs", "class Order\n{\n    void Go() { throw null!; }\n}\n");
 
-        var attribution = BlameReader.Read(_repo.Root, file, 3);
+        var attribution = BlameReader.Read(_repo.Root, file, 3).Attribution;
 
         Assert.NotNull(attribution);
         Assert.True(attribution!.IsUncommitted);

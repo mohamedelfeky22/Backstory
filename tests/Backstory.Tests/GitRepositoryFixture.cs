@@ -79,6 +79,33 @@ public sealed class GitRepositoryFixture : IDisposable
     /// <summary>Stages a path without committing, so the staged case can be tested.</summary>
     public void Stage(string relativePath) => Run("add", "--", relativePath);
 
+    /// <summary>Writes a file byte-for-byte, for content no encoding round-trips.</summary>
+    public string WriteBytes(string relativePath, byte[] contents)
+    {
+        var full = Path.Combine(Root, relativePath.Replace('/', Path.DirectorySeparatorChar));
+        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        File.WriteAllBytes(full, contents);
+        return full;
+    }
+
+    /// <summary>
+    /// Runs any Git command and reports how it went, without throwing.
+    /// </summary>
+    /// <remarks>
+    /// The escape hatch for edge-case tests, which need to put a repository into
+    /// states the tidy helpers above cannot reach: detached HEAD, a stopped rebase, a
+    /// shallow clone. Commands that are expected to fail - a rebase that conflicts on
+    /// purpose - use this rather than <see cref="Commit"/>, which throws.
+    /// </remarks>
+    public (bool Ok, string Stdout, string Stderr) Git(params string[] args) => TryRun(args);
+
+    /// <summary>This repository as a URL, so a clone honours --depth.</summary>
+    /// <remarks>
+    /// Git clones a plain local path by hardlinking objects and ignores the depth
+    /// entirely, which would make a "shallow clone" test quietly test a full one.
+    /// </remarks>
+    public string CloneUrl => new Uri(Root).AbsoluteUri;
+
     /// <summary>Hashes every file under .git, for proving a run changed nothing.</summary>
     public Dictionary<string, string> SnapshotGitDirectory()
     {

@@ -12,8 +12,19 @@ public sealed record LineAttribution
     [JsonPropertyName("author")]
     public required string Author { get; init; }
 
+    /// <summary>
+    /// When the line was authored, or null when it is not committed.
+    /// </summary>
+    /// <remarks>
+    /// Null rather than a timestamp because Git answers this question for an
+    /// uncommitted line by reporting the clock: run the same analysis twice a second
+    /// apart and it gives two different answers. That made an otherwise pure pipeline
+    /// produce a different document every run, which the determinism test caught only
+    /// once Git was switched on. A working-copy line has no authored time — saying so
+    /// is both honest and the only stable answer.
+    /// </remarks>
     [JsonPropertyName("authored_at")]
-    public required DateTimeOffset AuthoredAt { get; init; }
+    public DateTimeOffset? AuthoredAt { get; init; }
 
     [JsonPropertyName("summary")]
     public required string Summary { get; init; }

@@ -21,6 +21,7 @@ namespace Backstory.Tests;
 /// reproducible, and shape is what the path index walk actually costs.
 /// </para>
 /// </remarks>
+[Collection(ExclusiveCollection.Name)]
 public sealed class PerformanceTests(ITestOutputHelper output) : IDisposable
 {
     /// <summary>A fixed instant, so tests are not at the mercy of the clock.</summary>

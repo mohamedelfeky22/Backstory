@@ -56,8 +56,12 @@ internal static class GitEvidenceRenderer
             return;
         }
 
+        // Absent only if Git named a commit but no author time, which it should never
+        // do. Saying so beats printing the epoch.
+        var when = attribution.AuthoredAt is { } authoredAt ? Ago(now - authoredAt) : "at an unrecorded time";
+
         builder.AppendLine(CultureInfo.InvariantCulture,
-            $"    Last changed by {attribution.Author}, {Ago(now - attribution.AuthoredAt)} ({attribution.Commit})");
+            $"    Last changed by {attribution.Author}, {when} ({attribution.Commit})");
 
         if (attribution.Summary.Length > 0)
         {

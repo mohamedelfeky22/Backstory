@@ -7,7 +7,8 @@ public readonly record struct GitProbeResult(
     bool IsWorkTree,
     string? RepositoryRoot,
     GitAvailability Availability,
-    string? Reason);
+    string? Reason,
+    bool HasCommits = false);
 
 /// <summary>Answers "can we ask Git anything about this project at all?".</summary>
 public static class GitProbe
@@ -51,6 +52,13 @@ public static class GitProbe
                 "git could not report the repository root");
         }
 
-        return new GitProbeResult(true, top.Stdout.Trim(), GitAvailability.Available, null);
+        // Asked once for the whole analysis rather than inferred per file. A
+        // repository somebody has just run "git init" in answers every history query
+        // with a failure, and "this repository has no commits yet" is a different fact
+        // from "this file is not tracked" - worth one spawn to be able to say which.
+        var head = GitCommand.Run(projectRoot, ["rev-parse", "--verify", "--quiet", "HEAD"]);
+
+        return new GitProbeResult(
+            true, top.Stdout.Trim(), GitAvailability.Available, null, head.Ok && head.Stdout.Trim().Length > 0);
     }
 }

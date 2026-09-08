@@ -12,11 +12,20 @@ namespace Backstory.Tests;
 /// </summary>
 /// <remarks>
 /// Week 1 measured 694 ms of that budget with no Git at all, and the Git stage is the
-/// new variable. It spawns four subprocesses per resolved frame — blame, log, and two
-/// diffs — plus two probes, so a trace resolving many frames multiplies a fixed
-/// per-spawn cost that on Windows is tens of milliseconds. Whether that fits is a
-/// question to measure rather than reason about.
+/// new variable. It began by spawning four subprocesses per resolved frame — blame,
+/// log and two diffs — plus probes, so a trace resolving many frames multiplied a
+/// fixed per-spawn cost that on Windows is tens of milliseconds. Whether that fits was
+/// a question to measure rather than reason about, and it did not: the stage ran
+/// 3,508 ms at the 25-frame window cap against a 2,000 ms budget.
+/// <para>
+/// The diff and history reads are now one invocation each for the whole stage, and
+/// blame — which cannot be batched — runs in concurrent waves. What remains worth
+/// measuring is the per-spawn cost itself, because it is the number every other
+/// figure here is derived from, and it varies by a factor of two on one machine
+/// depending on what else is running.
+/// </para>
 /// </remarks>
+[Collection(ExclusiveCollection.Name)]
 public sealed class GitPerformanceTests : IDisposable
 {
     private readonly ITestOutputHelper _output;
@@ -148,10 +157,11 @@ public sealed class GitPerformanceTests : IDisposable
         _output.WriteLine($"{invocations} git invocations in {stopwatch.ElapsedMilliseconds} ms "
                        + $"({perSpawn:F1} ms per spawn)");
 
-        // Four spawns per frame plus two probes: this is the number that decides how
-        // many frames fit in the budget.
-        _output.WriteLine($"implied cost for {ResolvedFrames} frames: "
-                       + $"{perSpawn * (ResolvedFrames * 4 + 2):F0} ms");
+        // One blame per frame, plus three probes, two diffs and one log for the whole
+        // stage. This is the number that decides how many frames fit in the budget —
+        // before concurrency, which is what buys the margin back.
+        _output.WriteLine($"implied serial cost for {ResolvedFrames} frames: "
+                       + $"{perSpawn * (ResolvedFrames + 6):F0} ms");
 
         Assert.True(perSpawn < 200, $"a single git invocation took {perSpawn:F1} ms");
     }
@@ -191,8 +201,10 @@ public sealed class GitPerformanceTests : IDisposable
 
         // A gate, not a measurement. This ran at 3,508 ms before the diff and history
         // reads were batched, which failed SC-012 outright: deep traces lost evidence
-        // to the stage budget. If it regresses, the cause is almost certainly a query
-        // that went back to one spawn per file.
+        // to the stage budget. Batching alone left it host-dependent — passing at a
+        // 43 ms spawn and failing at 61 ms — which made the gate flake rather than
+        // hold, so blame now runs concurrently too. If it regresses, the cause is
+        // almost certainly a query that went back to one serial spawn per file.
         Assert.True(
             stopwatch.ElapsedMilliseconds < BudgetMilliseconds,
             $"SC-012 NOT MET at the window cap: {stopwatch.ElapsedMilliseconds} ms for 25 files, "

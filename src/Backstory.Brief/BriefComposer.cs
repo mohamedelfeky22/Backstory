@@ -257,11 +257,21 @@ public static class BriefComposer
             return;
         }
 
-        builder.AppendLine(attribution.IsUncommitted
-            ? "The failing line is **not committed**. It is the developer's working copy."
-            : string.Create(CultureInfo.InvariantCulture,
-                $"The failing line was last changed by {attribution.Author}, "
-                + $"{RelativeTime.Describe(attribution.AuthoredAt, now)} (`{attribution.Commit}`)."));
+        if (attribution.IsUncommitted)
+        {
+            builder.AppendLine("The failing line is **not committed**. It is the developer's working copy.");
+        }
+        else
+        {
+            // Absent only if Git named a commit but no author time, which it should
+            // never do. Saying so beats printing the epoch.
+            var when = attribution.AuthoredAt is { } authoredAt
+                ? RelativeTime.Describe(authoredAt, now)
+                : "at an unrecorded time";
+
+            builder.AppendLine(string.Create(CultureInfo.InvariantCulture,
+                $"The failing line was last changed by {attribution.Author}, {when} (`{attribution.Commit}`)."));
+        }
 
         builder.AppendLine();
     }

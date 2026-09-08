@@ -3,6 +3,15 @@ using Backstory.Domain;
 
 namespace Backstory.Git;
 
+/// <summary>What blame found, and how the query ended when it found nothing.</summary>
+/// <remarks>
+/// The outcome is carried because "no attribution" has several causes that mean very
+/// different things to a developer - an untracked file, a repository with no commits,
+/// a timeout - and a bare null cannot tell them apart. Principle VII makes that
+/// distinction the caller's to state rather than to lose.
+/// </remarks>
+public readonly record struct BlameResult(LineAttribution? Attribution, GitOutcome Outcome);
+
 /// <summary>Attributes a single line to the commit that last changed it.</summary>
 /// <remarks>
 /// Uses <c>--line-porcelain</c> rather than the default output, which is a
@@ -19,11 +28,11 @@ public static class BlameReader
     /// <summary>Git attributes an uncommitted line to the all-zero commit.</summary>
     private const string UncommittedCommit = "0000000000000000000000000000000000000000";
 
-    public static LineAttribution? Read(string repositoryRoot, string absolutePath, int line)
+    public static BlameResult Read(string repositoryRoot, string absolutePath, int line)
     {
         if (line < 1)
         {
-            return null;
+            return new BlameResult(null, GitOutcome.Failed);
         }
 
         var result = GitCommand.Run(repositoryRoot,
@@ -34,7 +43,7 @@ public static class BlameReader
             "--", absolutePath,
         ]);
 
-        return result.Ok ? Parse(result.Stdout) : null;
+        return new BlameResult(result.Ok ? Parse(result.Stdout) : null, result.Outcome);
     }
 
     /// <summary>
@@ -87,7 +96,9 @@ public static class BlameReader
         {
             Commit = uncommitted ? "uncommitted" : commit[..Math.Min(8, commit.Length)],
             Author = author ?? "unknown",
-            AuthoredAt = authoredAt,
+            // Git reports the current time for an uncommitted line, which would make
+            // two runs a second apart disagree.
+            AuthoredAt = uncommitted ? null : authoredAt,
             Summary = summary ?? string.Empty,
             IsUncommitted = uncommitted,
         };
