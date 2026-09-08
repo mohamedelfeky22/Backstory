@@ -39,6 +39,10 @@ public static class BlameReader
         [
             "blame",
             "--line-porcelain",
+
+            // A textconv driver would blame a rendering of the file rather than the
+            // file, and the line numbers would not be the ones in the trace.
+            "--no-textconv",
             "-L", $"{line},{line}",
             "--", absolutePath,
         ]);

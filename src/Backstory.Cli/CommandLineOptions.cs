@@ -1,4 +1,5 @@
 using System.Globalization;
+using Backstory.Analysis;
 using Backstory.Domain;
 
 namespace Backstory.Cli;
@@ -47,6 +48,34 @@ internal sealed record CommandLineOptions
     internal bool MarkSolved { get; init; }
 
     internal string? Error { get; init; }
+
+    /// <summary>Turns the command surface into the analysis request it describes.</summary>
+    /// <remarks>
+    /// The one place the flags become behaviour, so that what <c>--mark-solved</c>
+    /// implies about the other two stages is stated once and can be tested, rather
+    /// than living inside the entry point where only a full CLI run could reach it.
+    /// </remarks>
+    internal AnalysisOptions ToAnalysisOptions(
+        string input, DateTimeOffset now, IReadOnlyList<string> denyList) => new()
+    {
+        ProjectRoot = ProjectRoot,
+        Input = input,
+        Context = Context,
+        Now = now,
+        RecencyWindow = RecencyWindow,
+        DenyList = denyList,
+
+        // Marking a case solved needs the error's signature and nothing else. Git
+        // evidence would be gathered, spawning a subprocess per implicated file, and
+        // then thrown away.
+        IncludeGit = !NoGit && !MarkSolved,
+
+        // And it must not record. A developer running --mark-solved is saying the
+        // error is finished, not that it has just happened again: recording first and
+        // marking second added an occurrence on every invocation, so the count of how
+        // often an error struck grew by one each time somebody declared it fixed.
+        IncludeMemory = !NoMemory && !MarkSolved,
+    };
 
     internal static CommandLineOptions Parse(string[] args)
     {

@@ -29,7 +29,8 @@ internal static class TextRenderer
         "NUnit.", "Xunit.", "MSTest.", "Moq.",
     ];
 
-    internal static void Write(TextWriter output, AnalysisResult result, DateTimeOffset now)
+    internal static void Write(
+        TextWriter output, AnalysisResult result, DateTimeOffset now, bool gitSkipped = false)
     {
         var builder = new StringBuilder();
 
@@ -45,7 +46,7 @@ internal static class TextRenderer
             WriteSuspects(builder, result);
         }
 
-        GitEvidenceRenderer.Write(builder, result, now);
+        GitEvidenceRenderer.Write(builder, result, now, gitSkipped);
         WriteUnresolved(builder, result);
         WriteNotices(builder, result);
         WriteRedaction(builder, result.Redaction);

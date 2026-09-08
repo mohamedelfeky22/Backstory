@@ -66,17 +66,8 @@ internal static class Program
             // "now"s in the same output.
             var now = DateTimeOffset.UtcNow;
 
-            var result = AnalysisPipeline.Run(new AnalysisOptions
-            {
-                ProjectRoot = options.ProjectRoot,
-                Input = input,
-                Context = options.Context,
-                Now = now,
-                IncludeGit = !options.NoGit,
-                RecencyWindow = options.RecencyWindow,
-                DenyList = ReadDenyList(options.DenyListPath),
-                IncludeMemory = !options.NoMemory,
-            });
+            var result = AnalysisPipeline.Run(
+                options.ToAnalysisOptions(input, now, ReadDenyList(options.DenyListPath)));
 
             if (options.MarkSolved)
             {
@@ -93,7 +84,7 @@ internal static class Program
             }
             else
             {
-                TextRenderer.Write(Console.Out, result, now);
+                TextRenderer.Write(Console.Out, result, now, gitSkipped: options.NoGit);
             }
 
             return result.ResolvedCount == 0 ? ExitNoSuspects : ExitResolved;
@@ -191,6 +182,13 @@ internal static class Program
     /// observes. This is the manual edge that closes the loop, and it is what makes
     /// the solved_before_in_project signal reachable and testable now rather than
     /// waiting for Week 4 to supply a diff and an explanation.
+    /// <para>
+    /// The analysis still runs, because the signature comes out of parsing the error
+    /// and there is no other way to know which case is meant. It runs with Git and
+    /// case memory switched off — see
+    /// <see cref="CommandLineOptions.ToAnalysisOptions"/> — so that declaring an error
+    /// fixed does not first record it as having happened again.
+    /// </para>
     /// </remarks>
     private static int MarkSolved(Domain.AnalysisResult result, DateTimeOffset now)
     {
@@ -261,7 +259,7 @@ internal static class Program
         Console.Error.WriteLine("  --no-git           skip git evidence entirely");
         Console.Error.WriteLine("  --deny-list <path> extra literals and patterns to redact (additive only)");
         Console.Error.WriteLine("  --no-memory        skip the case store entirely");
-        Console.Error.WriteLine("  --mark-solved      mark the matching case solved and exit");
+        Console.Error.WriteLine("  --mark-solved      mark the matching case solved and exit; records no new occurrence");
         Console.Error.WriteLine("  --context <n>      source lines either side of the failing line (default: 10)");
         Console.Error.WriteLine("  --version          print version and exit");
         Console.Error.WriteLine();

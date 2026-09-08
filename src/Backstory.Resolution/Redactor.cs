@@ -33,7 +33,33 @@ public sealed partial class Redactor
     [GeneratedRegex(@"\b(?:AKIA|ASIA|AGPA|AIDA)[0-9A-Z]{12,20}\b")]
     private static partial Regex CloudKey();
 
-    [GeneratedRegex("""\b(?:api[_-]?key|apikey|secret[_-]?key|access[_-]?token)\s*[:=]\s*["']?[A-Za-z0-9\-_]{12,}["']?""", RegexOptions.IgnoreCase)]
+    /// <summary>
+    /// A credential assigned to a name that says what it is.
+    /// </summary>
+    /// <remarks>
+    /// Three things here are the result of this pattern missing
+    /// <c>AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY</c> in a brief
+    /// during the Week 2 quickstart — the single most valuable credential the list is
+    /// meant to catch.
+    /// <list type="number">
+    /// <item>The optional vendor prefix. <c>\b</c> finds no boundary between
+    /// <c>AWS_</c> and <c>SECRET</c>, because underscore is a word character — so every
+    /// <c>VENDOR_NAMED_KEY</c> environment variable slipped past a pattern written to
+    /// catch exactly those.</item>
+    /// <item><c>secret_access_key</c> and its neighbours in the name list. The old list
+    /// carried <c>secret_key</c> and <c>access_token</c>, neither of which is what AWS
+    /// calls its secret.</item>
+    /// <item><c>+</c>, <c>/</c>, <c>=</c>, <c>.</c> and <c>~</c> in the value. The old
+    /// class was alphanumerics, dash and underscore, which excludes three of the
+    /// characters base64 is made of — and so excludes most real secrets. Azure client
+    /// secrets add the other two.</item>
+    /// </list>
+    /// Over-matching costs a developer a masked chip they did not need; under-matching
+    /// costs them a credential. Principle VIII settles which way to err.
+    /// </remarks>
+    [GeneratedRegex(
+        """(?<![A-Za-z0-9_])(?:[A-Za-z0-9]{1,16}[_-])?(?:api[_-]?key|apikey|secret[_-]?access[_-]?key|access[_-]?key[_-]?id|secret[_-]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|client[_-]?secret)\s*[:=]\s*["']?[A-Za-z0-9\-_+/.~]{12,}={0,2}["']?""",
+        RegexOptions.IgnoreCase)]
     private static partial Regex ApiKeyAssignment();
 
     [GeneratedRegex(@"\b(?:sk-[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9\-]{10,})")]

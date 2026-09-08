@@ -14,8 +14,21 @@ namespace Backstory.Cli;
 /// </remarks>
 internal static class GitEvidenceRenderer
 {
-    internal static void Write(StringBuilder builder, AnalysisResult result, DateTimeOffset now)
+    internal static void Write(
+        StringBuilder builder, AnalysisResult result, DateTimeOffset now, bool gitSkipped = false)
     {
+        if (gitSkipped)
+        {
+            // The developer asked for this, but silence would still be the wrong
+            // answer: an alias or a script carrying --no-git is exactly the case where
+            // "nothing changed recently" and "we did not look" are indistinguishable.
+            builder.AppendLine("RECENT CHANGE");
+            builder.AppendLine();
+            builder.AppendLine("  (git evidence was skipped: --no-git)");
+            builder.AppendLine();
+            return;
+        }
+
         if (result.GitEvidence.Count == 0)
         {
             return;

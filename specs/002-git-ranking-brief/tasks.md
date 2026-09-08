@@ -210,15 +210,15 @@ scenario 9).
 
 ## Phase 7: Polish and the gates that decide whether Week 2 is done
 
-- [ ] T074 [P] Assert byte-identical output for identical input **and identical clock** (SC-013), in `tests/Backstory.Tests/GuaranteesTests.cs`
-- [ ] T075 [P] Assert nothing is written outside `.backstory/` and the store (FR-036), by snapshotting the project tree, in `tests/Backstory.Tests/GuaranteesTests.cs`
+- [X] T074 [P] Assert byte-identical output for identical input **and identical clock** (SC-013), in `tests/Backstory.Tests/GuaranteesTests.cs`
+- [X] T075 [P] Assert nothing is written outside `.backstory/` and the store (FR-036), by snapshotting the project tree, in `tests/Backstory.Tests/GuaranteesTests.cs`
 - [X] T076 Benchmark analysis **including Git evidence** under 2 seconds on a mid-size repository (SC-012), extending `tests/Backstory.Tests/PerformanceTests.cs` — Week 1 used 694 ms of that budget and Git is the new variable
-- [ ] T077 [P] Add corpus samples exercising Git evidence: a repository with an uncommitted edit to the failing line, and one with a shallow history
-- [ ] T078 [P] Test the edge cases from the spec: empty repository, untracked file, shallow clone, detached HEAD, mid-rebase, enormous diff, non-UTF-8 commit metadata
-- [ ] T079 Verify no network request during a full run including Git (FR-037, SC-014)
-- [ ] T080 Update `CLAUDE.md` with the narrowed bans and the four new projects, so the next session inherits the rules rather than rediscovering them
-- [ ] T081 Run the full `quickstart.md` validation, all eleven scenarios
-- [ ] T082 Re-verify Native AOT publish, record binary size and startup, and confirm the brief and store work through the native binary
+- [X] T077 [P] Add corpus samples exercising Git evidence: a repository with an uncommitted edit to the failing line, and one with a shallow history
+- [X] T078 [P] Test the edge cases from the spec: empty repository, untracked file, shallow clone, detached HEAD, mid-rebase, enormous diff, non-UTF-8 commit metadata
+- [X] T079 Verify no network request during a full run including Git (FR-037, SC-014)
+- [X] T080 Update `CLAUDE.md` with the narrowed bans and the four new projects, so the next session inherits the rules rather than rediscovering them
+- [X] T081 Run the full `quickstart.md` validation, all eleven scenarios
+- [X] T082 Re-verify Native AOT publish, record binary size and startup, and confirm the brief and store work through the native binary
 
 ---
 
@@ -317,10 +317,40 @@ separable and can run alongside from the start.
 - [X] T086 [P] Test the Git edge cases the spec lists: shallow clone, detached HEAD, mid-rebase, empty repository, untracked file, non-UTF-8 commit metadata, in `tests/Backstory.Tests/GitEdgeCaseTests.cs` (missing). Each must degrade with a named reason rather than failing the analysis
 - [X] T087 [P] Assert determinism with **Git enabled** and a fixed clock, in `tests/Backstory.Tests/GuaranteesTests.cs` per FR-035 and SC-013 (missing). Determinism is currently asserted only with both stateful stages switched off, which tests the least interesting path
 - [X] T088 [P] Validate emitted JSON against `contracts/analysis-output.schema.json` **by loading the file**, in `tests/Backstory.Tests/JsonContractTests.cs` (missing). The test currently re-lists field names by hand, which is precisely how the schema stayed at version 1 while the code emitted three properties it did not declare
-- [ ] T089 [P] Assert nothing is written outside `.backstory/` and the case store (FR-036), and re-verify no network request with the Git stage running (SC-014), in `tests/Backstory.Tests/GuaranteesTests.cs` (missing). Two projects may now write files where none could before
-- [ ] T090 Decide what `--mark-solved` should do about recording. It currently runs the full analysis first, so it records a fresh occurrence and then marks it solved, inflating `occurrence_count` by one on every invocation, in `src/Backstory.Cli/Program.cs` per FR-021 (partial). Defensible — the error did occur — but probably not what the flag implies. Either skip recording under the flag or say so in the help text
-- [ ] T091 [P] Update `CLAUDE.md` for Week 2: four new projects, the narrowed bans, and the clock-as-input rule, per plan (missing). It still states that `Process` is banned repository-wide and that no project may read a clock, both of which stopped being true in T006-T008 — a governing document that describes the wrong rules is worse than none
-- [ ] T092 Run the full `quickstart.md` validation, all eleven scenarios, and record the Week 2 exit check (missing)
+- [X] T089 [P] Assert nothing is written outside `.backstory/` and the case store (FR-036), and re-verify no network request with the Git stage running (SC-014), in `tests/Backstory.Tests/GuaranteesTests.cs` (missing). Two projects may now write files where none could before
+- [X] T090 Decide what `--mark-solved` should do about recording. It currently runs the full analysis first, so it records a fresh occurrence and then marks it solved, inflating `occurrence_count` by one on every invocation, in `src/Backstory.Cli/Program.cs` per FR-021 (partial). Defensible — the error did occur — but probably not what the flag implies. Either skip recording under the flag or say so in the help text
+- [X] T091 [P] Update `CLAUDE.md` for Week 2: four new projects, the narrowed bans, and the clock-as-input rule, per plan (missing). It still states that `Process` is banned repository-wide and that no project may read a clock, both of which stopped being true in T006-T008 — a governing document that describes the wrong rules is worse than none
+- [X] T092 Run the full `quickstart.md` validation, all eleven scenarios, and record the Week 2 exit check (missing)
 
 **Checkpoint**: T083 is a real defect in shipped behaviour. T084 and T085 decide whether the
 store and the performance budget are genuinely met rather than nominally.
+
+## Phase 7 closure
+
+Phase 7 was written before `/speckit-converge` restated the same gaps as T083-T092, so most of
+these are the same work under two numbers. Recorded here rather than left ambiguous:
+
+| Phase 7 | Closed by | Where |
+|---|---|---|
+| T074 determinism with a fixed clock | T087 | `GuaranteesTests.ProducesIdenticalOutputWithGitEnabled` |
+| T075 nothing written outside `.backstory/` and the store | T089 | `GuaranteesTests.WritesNothingOutsideTheBriefDirectoryAndTheStore` |
+| T078 Git edge cases | T086 | `GitEdgeCaseTests` — seven cases |
+| T079 no network during a full run with Git | T089 | `GuaranteesTests.TheGitStageMakesNoNetworkRequest` |
+| T080 update `CLAUDE.md` | T091 | `CLAUDE.md` |
+| T081 run the quickstart | T092 | `quickstart.md`, run of 2026-09-08 |
+
+**T077 was delivered somewhere other than where it was written.** It asked for corpus samples
+exercising Git evidence — an uncommitted edit to the failing line, and a shallow history. Both are
+covered, by `GitEvidenceTests` and `GitEdgeCaseTests.AShallowCloneProducesEvidenceFromTheHistoryItHas`
+respectively, and by the quickstart demo against a real checkout. They are not corpus samples, and
+should not be: the corpus is a parser-accuracy harness that substitutes a path manifest for the
+filesystem and never touches Git, so putting repositories into it would make the SC-003 gate depend
+on Git being installed to measure something Git has no part in.
+
+**T082 Native AOT, measured 2026-09-08**: `backstory.exe` 5.3 MB, plus `e_sqlite3.dll` 1.9 MB
+alongside it. Startup `--version` 91 ms min / 105 ms median / 123 ms max over ten runs, against a
+2-second cold-start budget. The brief, the case store and the Git stage were all exercised through
+the native binary during the quickstart run. One thing to carry forward: the native SQLite provider
+ships as a separate DLL, so this is not yet literally the single binary the Build Spec asks for —
+either `PublishSingleFile` or a statically linked provider closes that, and neither is a Week 2
+decision.

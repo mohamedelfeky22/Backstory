@@ -21,8 +21,11 @@ public static partial class WorkingChangeReader
 
     public static WorkingChange Read(string repositoryRoot, string absolutePath, int failingLine)
     {
-        var unstaged = GitCommand.Run(repositoryRoot, ["diff", "--unified=3", "--", absolutePath]);
-        var staged = GitCommand.Run(repositoryRoot, ["diff", "--cached", "--unified=3", "--", absolutePath]);
+        var unstaged = GitCommand.Run(repositoryRoot,
+            ["diff", "--unified=3", "--no-textconv", "--no-ext-diff", "--", absolutePath]);
+
+        var staged = GitCommand.Run(repositoryRoot,
+            ["diff", "--cached", "--unified=3", "--no-textconv", "--no-ext-diff", "--", absolutePath]);
 
         var combined = Combine(
             unstaged.Ok ? unstaged.Stdout : string.Empty,

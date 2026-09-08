@@ -13,6 +13,16 @@ public sealed class RedactorTests
     [InlineData("postgres://admin:s3cret@db.internal:5432/app", "url_credentials")]
     [InlineData("-----BEGIN RSA PRIVATE KEY-----\nMIIabc\n-----END RSA PRIVATE KEY-----", "private_key")]
     [InlineData("apiKey = \"sk-abcdefghijklmnopqrstuvwx\"", "api_key")]
+
+    // The Week 2 quickstart found this one in a brief, unmasked. Underscore is a word
+    // character, so \b saw no boundary between AWS_ and SECRET — and the value class
+    // had no '/', which is half of what base64 is made of. Both halves of that miss
+    // are asserted here, along with the other shapes the same names arrive in.
+    [InlineData("AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", "api_key")]
+    [InlineData("AZURE_CLIENT_SECRET: 8Q~kL2mNp0rStUvWxYz1234567890abcdEfGh", "api_key")]
+    [InlineData("GITHUB_ACCESS_TOKEN = abcdefghijklmnopqrstuvwxyz012345", "api_key")]
+    [InlineData("refresh_token=1//0gL9xYzAbCdEfGhIjKlMnOpQrStUvWxYz", "api_key")]
+    [InlineData("api_key: dGhpcyBpcyBhIHNlY3JldCB2YWx1ZQ==", "api_key")]
     public void MasksSecretsVisibly(string input, string expectedKind)
     {
         var redactor = new Redactor();

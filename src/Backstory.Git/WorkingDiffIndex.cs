@@ -32,8 +32,10 @@ internal sealed class WorkingDiffIndex
     /// <summary>Reads the working tree and the index in two invocations, total.</summary>
     internal static WorkingDiffIndex Read(string repositoryRoot)
     {
-        var unstaged = GitCommand.Run(repositoryRoot, ["diff", "--unified=3"]);
-        var staged = GitCommand.Run(repositoryRoot, ["diff", "--cached", "--unified=3"]);
+        // --no-textconv for the same reason blame uses it: a diff of a rendering is
+        // not a diff of the file the trace's line numbers refer to.
+        var unstaged = GitCommand.Run(repositoryRoot, ["diff", "--unified=3", "--no-textconv", "--no-ext-diff"]);
+        var staged = GitCommand.Run(repositoryRoot, ["diff", "--cached", "--unified=3", "--no-textconv", "--no-ext-diff"]);
 
         var byPath = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 

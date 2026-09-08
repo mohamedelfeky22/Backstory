@@ -27,19 +27,42 @@ These are constitutional. Do not work around them; amend the constitution instea
   only intelligence in the system. Ranking is scored from fixed signals, never reasoned about.
 - **No network requests.** Ever. `HttpClient`, `Socket`, `WebClient` and friends are banned at
   compile time. Verifiable by packet capture (AC-14).
-- **No writes to user source.** Only the agent edits code, under its own approval flow.
-  `File.WriteAllText`, `File.Delete` and the rest of the write surface are banned outside tests.
-- **No process execution.** `System.Diagnostics.Process` is banned repository-wide. Git presence
-  is detected by looking for `.git` on disk, never by running `git`. The agent subprocess arrives
-  in Week 4 and will be a deliberate, reviewed exception.
+- **No writes to user source.** Only the agent edits code, under its own approval flow. The write
+  surface — `File.WriteAllText`, `File.Delete` and the rest — is banned everywhere except
+  `Backstory.Memory` (the case store) and `Backstory.Cli` (`.backstory/briefs/`). Those two own
+  the only locations Backstory may write to, and a test asserts nothing appears anywhere else.
+- **Process execution is confined to `Backstory.Git`.** `System.Diagnostics.Process` is banned in
+  every other project, and `Backstory.Git` routes every use through `GitCommand`: an allowlist of
+  four read-only subcommands (`rev-parse`, `blame`, `log`, `diff`), arguments as an array and
+  never a shell, hooks disabled, `GIT_OPTIONAL_LOCKS=0` so a read cannot take the index lock, a
+  5-second timeout and a 1 MB output cap. Principle VI permits read-only Git queries; it does not
+  permit the capability to run things to spread. The agent subprocess arrives in Week 4 and will
+  be a second, equally confined exception.
 - **Redaction cannot be switched off.** There is no flag, env var, or build tag that disables
   secret masking. Principle VIII admits no exception, so the codebase offers no bypass to misuse.
 - **No daemon.** Nothing runs when the app is closed. The CLI wrapper lives for one command.
 - **No V2 shaping V1.** No daemon hooks, collector interfaces, grouping engine, ring buffer,
   adapter contracts, or MCP surface. See Build Spec §2 and §14.
 
-All four API bans are enforced by `Microsoft.CodeAnalysis.BannedApiAnalyzers` via
-`BannedSymbols.txt`, promoted to build errors. A violation fails the build, not a review.
+The API bans are enforced by `Microsoft.CodeAnalysis.BannedApiAnalyzers`, promoted to build
+errors. A violation fails the build, not a review.
+
+`BannedSymbols.txt` is the default list; three projects use a **narrowed** one, selected in
+`Directory.Build.targets` (not `.props`, which is imported before the project body and so cannot
+see the project's own properties):
+
+| List | Used by | Relaxes | Still bans |
+|---|---|---|---|
+| `BannedSymbols.txt` | everything else | — | network, process, file writes, clock, reflection |
+| `BannedSymbols.Git.txt` | `Backstory.Git` | `Process` | network, file writes, clock, reflection |
+| `BannedSymbols.Writer.txt` | `Backstory.Memory` | file writes | network, process, clock, reflection |
+| `BannedSymbols.Cli.txt` | `Backstory.Cli` | file writes, clock | network, process, reflection |
+
+The narrowing is the governance story of Week 2, and it is exactly the kind of thing that widens
+a project at a time until nobody can say what the program is allowed to do. `BanNarrowingTests`
+asserts each list still carries the bans it is not narrowing, and that no other project has
+picked up the relaxed capability. The file format takes no `#` comments and no blank lines —
+rationale goes in the `;Message` field, or the analyzer reports `RS0031`.
 
 ## Naming (normative)
 
@@ -77,8 +100,10 @@ Shell is the same binary serving a local HTTP server with a browser SPA. **Not T
 is Rust, which would mean a second language and a sidecar. Desktop app and CLI ship as **one
 binary** sharing one core.
 
-Storage is SQLite, a single inspectable file (Week 2). Git access is by reading `.git` on disk.
-Three screens (Input, Analysis, Solution), dark by default, no modal dialogs in the main flow,
+Storage is SQLite, a single inspectable file per user spanning projects, scoped by
+`projects.root_path`. Git access is by read-only query through `GitCommand`, never by parsing
+`.git` by hand — Git's on-disk format is Git's business, and reimplementing blame would be a
+second product. Three screens (Input, Analysis, Solution), dark by default, no modal dialogs in the main flow,
 analysis as one scrollable page rather than tabs.
 
 Repository is **closed source**, single private repo.
@@ -104,11 +129,18 @@ compiler here, through the `ProjectReference` graph. Domain cannot reference any
 nothing is referenced. There is no linter to configure and no rule to remember.
 
 ```
-Backstory.Cli ──► Backstory.Analysis ──► Backstory.Resolution ──► Backstory.Domain
-   delivery          orchestration            resolver                domain
-                            │                      │                      ▲
-                            └──► Backstory.Parsing ┴──────────────────────┘
-                                    parser — pure, no I/O
+Backstory.Cli ──► Backstory.Analysis ──► Backstory.Resolution ─┐
+   delivery          orchestration            resolver         │
+                            ├──► Backstory.Parsing ────────────┤
+                            │       parser — pure, no I/O      │
+                            ├──► Backstory.Git ────────────────┤
+                            │       the only process spawner   ├──► Backstory.Domain
+                            ├──► Backstory.Ranking ────────────┤        domain
+                            │       pure scoring, no I/O       │
+                            ├──► Backstory.Memory ─────────────┤
+                            │       SQLite case store          │
+                            └──► Backstory.Brief ──────────────┘
+                                    markdown composition
 ```
 
 | Layer | Project | References | Must never |
@@ -116,8 +148,15 @@ Backstory.Cli ──► Backstory.Analysis ──► Backstory.Resolution ──
 | **Domain** | `Backstory.Domain` | nothing | touch I/O, flags, or formatting |
 | **Parser** | `Backstory.Parsing` | Domain | touch the filesystem, network, or clock |
 | **Resolver** | `Backstory.Resolution` | Domain | know about CLI options or output format |
-| **Orchestration** | `Backstory.Analysis` | Domain, Parsing, Resolution | contain business rules of its own |
+| **Git** | `Backstory.Git` | Domain | run anything but the four read-only queries, or write |
+| **Ranking** | `Backstory.Ranking` | Domain | do I/O, or score anything it cannot name a signal for |
+| **Memory** | `Backstory.Memory` | Domain | throw on a failure the analysis can survive without |
+| **Brief** | `Backstory.Brief` | Domain | read files, or emit captured text outside a fence |
+| **Orchestration** | `Backstory.Analysis` | Domain, Parsing, Resolution, Git, Ranking, Memory | contain business rules of its own |
 | **Delivery** | `Backstory.Cli` | all of the above | be referenced by anything inner |
+
+`Backstory.Brief` is referenced by `Backstory.Cli` rather than by `Backstory.Analysis`: a brief
+exists only because a user asked for one, which makes it a delivery concern.
 
 **Domain is pure.** Types and invariants, no I/O, no dependencies.
 
@@ -173,9 +212,20 @@ zero interfaces of its own, and that is the target state.
 - **No `async void`** outside event handlers, of which there are none.
 - **Determinism is a style rule here, not just a test.** Dictionary enumeration order is not
   guaranteed — sort every collection before rendering. See Principle I.
+- **The clock is an input, never a reading.** `DateTimeOffset.UtcNow` is read once, in
+  `Backstory.Cli`, and passed inward as `AnalysisOptions.Now`. Every inner layer is told the
+  instant. This is what lets time-relative signals ("changed in the last 7 days") exist without
+  breaking FR-035, and it stops a slow run reporting two different "now"s in one document. An
+  inner layer reaching for the clock is a build error, and `BanNarrowingTests` asserts it stays
+  that way. The rule has already caught a real bug: `git blame` answers `author-time` for an
+  uncommitted line by reporting the clock, which made two runs a second apart disagree — so
+  `LineAttribution.AuthoredAt` is null when `IsUncommitted`.
 - **Wire values are data, not identifiers.** JSON property names and enum strings defined in
   `contracts/analysis-output.schema.json` are `snake_case` and stay that way; map them with
   `[JsonPropertyName]`. Never rename a wire value to match C# naming — the schema is a contract.
+  **Adding a field to the document means editing that schema file in the same change.** It sets
+  `additionalProperties: false`, and `JsonContractTests` loads and evaluates it, so an undeclared
+  property fails the build's test gate rather than shipping.
 
 ## File discipline
 

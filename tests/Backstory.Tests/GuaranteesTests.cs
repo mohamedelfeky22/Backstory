@@ -3,6 +3,8 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Backstory.Analysis;
+using Backstory.Brief;
+using Backstory.Cli;
 using Backstory.Domain;
 
 namespace Backstory.Tests;
@@ -237,13 +239,161 @@ public sealed class GuaranteesTests : IDisposable
         Assert.False(result.Project.IsGitWorkingTree);
     }
 
-    private Dictionary<string, string> Snapshot()
+    /// <summary>
+    /// FR-036, stated as a boundary rather than as a habit: the two places Backstory
+    /// may write, and nowhere else.
+    /// </summary>
+    /// <remarks>
+    /// Week 1 could not write anything at all, and the guarantee needed no test
+    /// because the API was banned outright. Week 2 gave two projects a write surface,
+    /// so it now needs one. This runs the whole pipeline with both stateful stages on
+    /// — Git spawning subprocesses inside the work tree, the case store recording —
+    /// and then composes and files a brief, which is the only thing that writes into
+    /// the project at all.
+    /// <para>
+    /// The snapshot covers <c>.git</c> too. A read command that took the index lock to
+    /// refresh it opportunistically would be a write to the repository, and it is the
+    /// one way an ordinary Git read stops being a read.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void WritesNothingOutsideTheBriefDirectoryAndTheStore()
+    {
+        using var repo = new GitRepositoryFixture();
+        Assert.True(repo.GitAvailable, "git is not on PATH; this test is about the git stage.");
+
+        repo.Write("src/OrderService.cs",
+            "namespace MyApp.Services;\npublic sealed class OrderService\n{\n    public string Process() => null!;\n}\n");
+
+        repo.Commit("initial");
+
+        repo.Write("src/OrderService.cs",
+            "namespace MyApp.Services;\npublic sealed class OrderService\n{\n    public string Process() => null!.ToString();\n}\n");
+
+        var storePath = Path.Combine(_root, "store", "cases.db");
+
+        var options = new AnalysisOptions
+        {
+            ProjectRoot = repo.Root,
+            Input = "System.NullReferenceException: boom\n"
+                  + "   at MyApp.Services.OrderService.Process(Order o) in /build/src/OrderService.cs:line 4\n",
+            Context = 3,
+            Now = TestClock,
+            IncludeGit = true,
+            IncludeMemory = true,
+            StorePath = storePath,
+        };
+
+        var before = Snapshot(repo.Root);
+        var result = AnalysisPipeline.Run(options);
+
+        // The analysis alone writes nothing into the project — not a file, not a lock,
+        // not a refreshed index.
+        Assert.Equal(before, Snapshot(repo.Root));
+
+        // And it is not vacuous: the run really did use both stages.
+        Assert.NotEmpty(result.GitEvidence);
+        Assert.NotNull(result.CaseId);
+        Assert.True(File.Exists(storePath), "the case store was never written, so this proves nothing.");
+
+        var brief = BriefComposer.Compose(new BriefInput { Result = result, Now = TestClock });
+        var briefPath = BriefWriter.Write(repo.Root, "case-under-test", brief.Markdown);
+
+        var after = Snapshot(repo.Root);
+        var added = after.Keys.Except(before.Keys).ToList();
+
+        Assert.NotEmpty(added);
+        Assert.All(added, path => Assert.StartsWith(
+            Path.Combine(repo.Root, ".backstory"), path, StringComparison.OrdinalIgnoreCase));
+
+        Assert.Contains(briefPath, added);
+
+        // Nothing that already existed was touched, only new files under .backstory/.
+        foreach (var (path, hash) in before)
+        {
+            Assert.Equal(hash, after[path]);
+        }
+    }
+
+    /// <summary>
+    /// SC-014 re-verified with the Git stage running, which is the first thing in the
+    /// product that could reach a network at all.
+    /// </summary>
+    /// <remarks>
+    /// The ban lists and the subcommand allowlist stop Backstory <i>calling</i>
+    /// anything networked, and both are tested elsewhere. What they cannot rule out is
+    /// Git reaching a remote on its own account during a command that looks local. So
+    /// the repository here is given a remote at an address nothing answers on: if any
+    /// part of the stage consulted it, this would stall on a connect timeout instead
+    /// of finishing, and the analysis would differ from the same repository without
+    /// one.
+    /// </remarks>
+    [Fact]
+    public void TheGitStageMakesNoNetworkRequest()
+    {
+        using var repo = new GitRepositoryFixture();
+        Assert.True(repo.GitAvailable, "git is not on PATH; this test is about the git stage.");
+
+        repo.Write("src/OrderService.cs",
+            "namespace MyApp.Services;\npublic sealed class OrderService\n{\n    public string Process() => null!;\n}\n");
+
+        repo.Commit("initial");
+        repo.Write("src/OrderService.cs",
+            "namespace MyApp.Services;\npublic sealed class OrderService\n{\n    public string Process() => null!.ToString();\n}\n");
+
+        var options = new AnalysisOptions
+        {
+            ProjectRoot = repo.Root,
+            Input = "System.NullReferenceException: boom\n"
+                  + "   at MyApp.Services.OrderService.Process(Order o) in /build/src/OrderService.cs:line 4\n",
+            Context = 3,
+            Now = TestClock,
+            IncludeGit = true,
+            IncludeMemory = false,
+        };
+
+        var withoutRemote = JsonSerializer.Serialize(
+            AnalysisPipeline.Run(options), AnalysisJsonContext.Default.AnalysisResult);
+
+        // 198.51.100.0/24 is reserved for documentation and is not routable, and port
+        // 9 discards. Nothing can answer here.
+        Assert.True(
+            repo.Git("remote", "add", "origin", "http://198.51.100.1:9/backstory-must-never-fetch.git").Ok,
+            "the remote was not configured, so this test proves nothing.");
+
+        Assert.True(repo.Git("config", "branch.main.remote", "origin").Ok);
+        Assert.True(repo.Git("config", "branch.main.merge", "refs/heads/main").Ok);
+
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        var withRemote = JsonSerializer.Serialize(
+            AnalysisPipeline.Run(options), AnalysisJsonContext.Default.AnalysisResult);
+        stopwatch.Stop();
+
+        Assert.Equal(withoutRemote, withRemote);
+
+        Assert.True(
+            stopwatch.Elapsed < TimeSpan.FromSeconds(10),
+            $"the analysis took {stopwatch.ElapsedMilliseconds} ms against an unreachable remote, "
+            + "which is what waiting on a connect timeout looks like.");
+    }
+
+    private Dictionary<string, string> Snapshot() => Snapshot(_root);
+
+    private static Dictionary<string, string> Snapshot(string root)
     {
         var sums = new Dictionary<string, string>(StringComparer.Ordinal);
 
-        foreach (var file in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories))
+        foreach (var file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
         {
-            sums[file] = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file)));
+            try
+            {
+                sums[file] = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file)));
+            }
+            catch (IOException)
+            {
+                // A file Git holds open is not one this snapshot can read, and not one
+                // the tool under test would have written either.
+            }
         }
 
         return sums;

@@ -61,6 +61,51 @@ public static class GitCommand
         "diff",
     };
 
+    /// <summary>
+    /// The handful of config settings whose values the parsers here depend on.
+    /// </summary>
+    /// <remarks>
+    /// Pinned individually rather than by discarding the user's configuration
+    /// wholesale. This started as <c>GIT_CONFIG_NOSYSTEM=1</c>, on the reasoning that a
+    /// machine-level setting should not reformat output underneath us — which is true,
+    /// and which threw away the setting that makes Git work on Windows at all.
+    /// <para>
+    /// Git for Windows puts <c>core.autocrlf=true</c> in the <b>system</b> config.
+    /// Without it, every working file with CRLF endings differs from its LF blob on
+    /// every line, so <c>git diff</c> reports each modified file as a complete
+    /// rewrite. That is not a cosmetic problem: it makes "the failing line appears in
+    /// the uncommitted diff" — the highest-weight signal in the ranking — fire for
+    /// every line of every modified file, and it puts whole files into a brief with a
+    /// token budget. The quickstart caught it; no test did, because the test fixture
+    /// sets <c>core.autocrlf=false</c> and writes LF, which is precisely the
+    /// configuration the bug cannot occur in.
+    /// </para>
+    /// <para>
+    /// So the user's configuration is kept — it is also what makes Backstory's view
+    /// agree with what the developer sees in their own terminal — and only the
+    /// settings that would break parsing or vary the format are overridden. The two
+    /// prefix settings are not hypothetical: either one renames the <c>a/</c> and
+    /// <c>b/</c> sides that <see cref="WorkingDiffIndex"/> splits a combined diff on.
+    /// </para>
+    /// <para>
+    /// An external diff driver is neutralised with <c>--no-ext-diff</c> at the call
+    /// site rather than from here. Setting <c>diff.external</c> to an empty string
+    /// does not disable it — Git reads that as a driver that produces nothing, and the
+    /// diff comes back empty, which is how this list first shipped and how it was
+    /// caught.
+    /// </para>
+    /// </remarks>
+    private static readonly string[] PinnedSettings =
+    [
+        // Both rename or remove the a/ b/ prefixes the diff splitter reads.
+        "diff.noprefix=false",
+        "diff.mnemonicPrefix=false",
+
+        // Paths as recorded, not relative to a working directory or escaped.
+        "diff.relative=false",
+        "core.quotePath=false",
+    ];
+
     /// <summary>Per-invocation wall-clock budget.</summary>
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
 
@@ -96,6 +141,12 @@ public static class GitCommand
         start.ArgumentList.Add("-c");
         start.ArgumentList.Add("core.hooksPath=" + NullDevice);
 
+        foreach (var setting in PinnedSettings)
+        {
+            start.ArgumentList.Add("-c");
+            start.ArgumentList.Add(setting);
+        }
+
         foreach (var argument in arguments)
         {
             start.ArgumentList.Add(argument);
@@ -125,13 +176,18 @@ public static class GitCommand
     /// Three of these are correctness rather than tidiness. GIT_OPTIONAL_LOCKS stops
     /// the index refresh described above. LC_ALL and TZ remove the locale and timezone
     /// that would make output differ between machines and break SC-013.
-    /// GIT_CONFIG_NOSYSTEM stops a system-level git config reformatting output
-    /// underneath us.
+    /// GIT_TERMINAL_PROMPT stops Git stopping to ask for credentials, which would turn
+    /// a five-second timeout into the whole budget.
+    /// <para>
+    /// <c>GIT_CONFIG_NOSYSTEM</c> was here and is deliberately not: see
+    /// <see cref="PinnedSettings"/>. Discarding the machine's configuration took
+    /// <c>core.autocrlf</c> with it and made every diff on Windows a whole-file
+    /// rewrite.
+    /// </para>
     /// </remarks>
     private static void ApplyDeterministicEnvironment(ProcessStartInfo start)
     {
         start.Environment["GIT_OPTIONAL_LOCKS"] = "0";
-        start.Environment["GIT_CONFIG_NOSYSTEM"] = "1";
         start.Environment["GIT_TERMINAL_PROMPT"] = "0";
         start.Environment["GIT_PAGER"] = "cat";
         start.Environment["LC_ALL"] = "C";
