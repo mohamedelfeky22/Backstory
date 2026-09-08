@@ -6,6 +6,7 @@
 
 import { el, box } from "./text.js";
 import { renderWindow } from "./source.js";
+import { noticesFor } from "./notices.js";
 
 /** Human wording for the signal kinds the ranker emits. */
 const SIGNAL_LABEL = {
@@ -17,7 +18,7 @@ const SIGNAL_LABEL = {
   dependency_changed_since_commit: "dependencies changed",
 };
 
-export function renderSuspects(result) {
+export function renderSuspects(result, caps) {
   const section = box("section", "suspects");
   section.appendChild(el("h2", null, "Suspects"));
 
@@ -34,6 +35,11 @@ export function renderSuspects(result) {
   result.suspects.forEach((suspect, index) => {
     section.appendChild(renderSuspect(suspect, windows.get(suspect.frame_ordinal), index === 0));
   });
+
+  // A window that was not read because a cap fired is explained beside the suspects
+  // whose source is missing, not in a footer.
+  const missing = noticesFor(caps, "windows");
+  if (missing) section.appendChild(missing);
 
   return section;
 }

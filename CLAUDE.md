@@ -41,22 +41,39 @@ These are constitutional. Do not work around them; amend the constitution instea
 - **Redaction cannot be switched off.** There is no flag, env var, or build tag that disables
   secret masking. Principle VIII admits no exception, so the codebase offers no bypass to misuse.
 - **No daemon.** Nothing runs when the app is closed. The CLI wrapper lives for one command.
+- **Only `Backstory.Ui` may listen.** `HttpListener` is banned everywhere else. Principle III
+  forbids *dialling out*, and a loopback listener does not dial — but the capability stays in one
+  project, and every outbound ban (`HttpClient`, `Socket`, `TcpClient`, `WebClient`, `WebRequest`,
+  `Dns`) applies to that project too. The socket binds `127.0.0.1` and never `0.0.0.0`.
+- **Captured text is never markup.** The front end assigns `textContent` and never `innerHTML`.
+  This is the untrusted-content boundary read a second way, and it is structural rather than
+  escaped: `textContent` does not parse, so there is nothing to get subtly wrong.
 - **No V2 shaping V1.** No daemon hooks, collector interfaces, grouping engine, ring buffer,
   adapter contracts, or MCP surface. See Build Spec §2 and §14.
 
 The API bans are enforced by `Microsoft.CodeAnalysis.BannedApiAnalyzers`, promoted to build
 errors. A violation fails the build, not a review.
 
-`BannedSymbols.txt` is the default list; three projects use a **narrowed** one, selected in
+`BannedSymbols.txt` is the default list; four projects use a **narrowed** one, selected in
 `Directory.Build.targets` (not `.props`, which is imported before the project body and so cannot
 see the project's own properties):
 
 | List | Used by | Relaxes | Still bans |
 |---|---|---|---|
-| `BannedSymbols.txt` | everything else | — | network, process, file writes, clock, reflection |
-| `BannedSymbols.Git.txt` | `Backstory.Git` | `Process` | network, file writes, clock, reflection |
-| `BannedSymbols.Writer.txt` | `Backstory.Memory` | file writes | network, process, clock, reflection |
-| `BannedSymbols.Cli.txt` | `Backstory.Cli` | file writes, clock | network, process, reflection |
+| `BannedSymbols.txt` | everything else | — | network, listening, process, file writes, clock, reflection |
+| `BannedSymbols.Git.txt` | `Backstory.Git` | `Process` | network, listening, file writes, clock, reflection |
+| `BannedSymbols.Writer.txt` | `Backstory.Memory` | file writes | network, listening, process, clock, reflection |
+| `BannedSymbols.Cli.txt` | `Backstory.Cli` | file writes, clock | network, listening, process, reflection |
+| `BannedSymbols.Ui.txt` | `Backstory.Ui` | `HttpListener`, clock | outbound network, process, file writes, reflection |
+
+Week 3 **tightened** the guarantee it narrowed: `HttpListener` was absent from the default list
+entirely, so nothing stopped any project opening a socket — the research spike compiled clean. It
+was added to every list and relaxed in exactly one.
+
+The clock is permitted in the **two delivery projects**, `Backstory.Cli` and `Backstory.Ui`, and
+banned in the other eight. The rule is "read at the edge, once per operation, passed inward": a host
+that read the clock once at startup would report every recency as of launch, so "changed 6 minutes
+ago" would mean six minutes before the window opened.
 
 The narrowing is the governance story of Week 2, and it is exactly the kind of thing that widens
 a project at a time until nobody can say what the program is allowed to do. `BanNarrowingTests`
@@ -96,15 +113,26 @@ Two roles, one language — keep the roles straight even so:
 That overlap is an asset: Backstory can analyse its own crashes, so it is its own first corpus
 contributor.
 
-Shell is the same binary serving a local HTTP server with a browser SPA. **Not Tauri** — its host
-is Rust, which would mean a second language and a sidecar. Desktop app and CLI ship as **one
-binary** sharing one core.
+Shell is the same binary serving a local HTTP server with a browser SPA — `HttpListener` bound to
+`127.0.0.1`, started by `backstory serve`. **Not Tauri** — its host is Rust, which would mean a
+second language and a sidecar. **Not Kestrel** — measured, and it cost 7.3 MB on a 5.3 MB binary to
+buy routing and dependency injection for eight local endpoints with one user. Desktop app and CLI
+ship as **one binary** sharing one core.
+
+**Backstory does not open a browser.** It prints its URL and the developer clicks it. Launching one
+is starting a process, and Principle VI names the only executions permitted. That costs a click and
+keeps the rule intact; changing it needs an amendment, not a delivery-layer convenience.
 
 Storage is SQLite, a single inspectable file per user spanning projects, scoped by
 `projects.root_path`. Git access is by read-only query through `GitCommand`, never by parsing
 `.git` by hand — Git's on-disk format is Git's business, and reimplementing blame would be a
-second product. Three screens (Input, Analysis, Solution), dark by default, no modal dialogs in the main flow,
-analysis as one scrollable page rather than tabs.
+second product. Three screens (Input, Analysis, Solution — the third is Week 4), dark by default,
+no modal dialogs in the main flow, analysis as one scrollable page rather than tabs.
+
+**The screen renders the analysis document as published.** `POST /api/analyze` returns the same
+bytes `backstory --json` prints, schema and all. There is no browser-shaped view model: a second
+description of an analysis would be a second thing to keep in step, and the first time the two
+diverged every existing test would still have passed while the screen showed something else.
 
 Repository is **closed source**, single private repo.
 
@@ -129,11 +157,13 @@ compiler here, through the `ProjectReference` graph. Domain cannot reference any
 nothing is referenced. There is no linter to configure and no rule to remember.
 
 ```
-Backstory.Cli ──► Backstory.Analysis ──► Backstory.Resolution ─┐
-   delivery          orchestration            resolver         │
-                            ├──► Backstory.Parsing ────────────┤
-                            │       parser — pure, no I/O      │
-                            ├──► Backstory.Git ────────────────┤
+Backstory.Cli ─┐
+  delivery     │
+               ├─► Backstory.Analysis ──► Backstory.Resolution ┐
+Backstory.Ui ──┘       orchestration           resolver        │
+  delivery                  ├──► Backstory.Parsing ────────────┤
+  host, endpoints,          │       parser — pure, no I/O      │
+  embedded front end        ├──► Backstory.Git ────────────────┤
                             │       the only process spawner   ├──► Backstory.Domain
                             ├──► Backstory.Ranking ────────────┤        domain
                             │       pure scoring, no I/O       │
@@ -153,10 +183,39 @@ Backstory.Cli ──► Backstory.Analysis ──► Backstory.Resolution ─┐
 | **Memory** | `Backstory.Memory` | Domain | throw on a failure the analysis can survive without |
 | **Brief** | `Backstory.Brief` | Domain | read files, or emit captured text outside a fence |
 | **Orchestration** | `Backstory.Analysis` | Domain, Parsing, Resolution, Git, Ranking, Memory | contain business rules of its own |
+| **Delivery** | `Backstory.Ui` | Analysis, Memory, Brief | analyse anything itself, or answer a caller the guard did not admit |
 | **Delivery** | `Backstory.Cli` | all of the above | be referenced by anything inner |
 
 `Backstory.Brief` is referenced by `Backstory.Cli` rather than by `Backstory.Analysis`: a brief
-exists only because a user asked for one, which makes it a delivery concern.
+exists only because a user asked for one, which makes it a delivery concern. `Backstory.Ui` is a
+delivery-layer sibling of `Backstory.Cli`; nothing inner references either.
+
+### The front end
+
+**No build step. A `package.json` appearing anywhere is a defect.** Plain HTML, CSS and ES modules
+under `src/Backstory.Ui/wwwroot/`, embedded as resources and served from inside the binary — a loose
+`wwwroot/` beside the executable would be a second thing to ship, a second thing to get out of step,
+and a directory something else could write to. `dotnet publish` remains the whole build.
+
+- **`render/text.js` is the only place captured text becomes a DOM node.** Every other renderer goes
+  through it. `RenderSafetyTests` asserts on the word `innerHTML` itself — a blunt instrument, and
+  the right one, because the failure it prevents is somebody reaching for the convenient thing.
+- **Assets are served from a fixed name table**, never by joining a path to a directory. That is
+  what makes traversal impossible rather than merely guarded against: there is no path being built,
+  so there is nothing for `../` to escape from. A new asset needs a line in `StaticAssets.Names`,
+  and `UiAssetTests` fails until it gets one.
+- **Nothing loads from another origin.** No CDN, no web font, no analytics. Asserted in the assets
+  themselves, not only at the socket — a stylesheet carrying a font URL would make AC-14 false the
+  first time a browser rendered the page, and a code review would not catch it.
+- **The host is bound to attention, not to a command.** The interface heartbeats while it is open
+  and the host exits when nobody has called for the grace period. `HostLifetime` exists solely to
+  satisfy Principle IV and must not be removed as pointless complexity.
+- **Handlers return a `HandlerResponse`; `Router` is the only place HTTP is spoken.** The same rule
+  the inner layers follow, and what lets the endpoints be tested at all — the test project is
+  banned from opening a listener.
+- **Every absence has a rendering.** A cap is shown where the content it removed would have been,
+  not in a footer; `render/notices.js` holds the placement table and `RenderNoticeTests` asserts it
+  covers every `CapKind` the domain can emit.
 
 **Domain is pure.** Types and invariants, no I/O, no dependencies.
 
@@ -258,4 +317,16 @@ A parser tested against traces its own author invented only confirms the author'
 dotnet build                          # compile, Dependency Rule enforced
 dotnet test                           # all gates
 dotnet publish -c Release             # Native AOT single binary
+
+dist/backstory-win-x64/backstory.exe serve    # the interface; prints its URL
 ```
+
+A test must never write to the developer's own case store. `AnalysisOptions.IncludeMemory` defaults
+to **true** and `StorePath` defaults to **null**, and null means the one store per user in their home
+directory — so an `AnalysisOptions` built in a test without saying otherwise records a case against
+the machine running it, and passes. It has already happened; `StoreIsolationTests` is what now
+catches it. Set `StorePath` to a temp file, or `IncludeMemory = false`.
+
+The host exits when nothing has called for twenty seconds. That makes it awkward to drive by hand
+from a shell — a pause longer than the grace period ends the process mid-session — and it is not a
+bug to fix. It is Principle IV working. Send heartbeats, or expect it to stop.

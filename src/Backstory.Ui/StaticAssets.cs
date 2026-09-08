@@ -32,6 +32,7 @@ public static class StaticAssets
         ["/render/source.js"] = "wwwroot/render/source.js",
         ["/render/git.js"] = "wwwroot/render/git.js",
         ["/render/diff.js"] = "wwwroot/render/diff.js",
+        ["/render/notices.js"] = "wwwroot/render/notices.js",
         ["/render/highlight.js"] = "wwwroot/render/highlight.js",
     };
 

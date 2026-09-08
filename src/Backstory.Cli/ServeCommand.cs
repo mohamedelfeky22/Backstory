@@ -34,9 +34,13 @@ internal static class ServeCommand
         var state = new UiState(storePath, current);
         var router = new Router(host, state);
 
-        Console.Out.WriteLine("backstory — the analysis view");
+        // ASCII, deliberately. InvariantGlobalization is on and the console codepage is
+        // whatever the developer's terminal happens to be: an em dash arrives as "-" and
+        // an arrow vanishes entirely, which left the URL line indented under nothing.
+        // The first thing a developer sees is not the place to find that out.
+        Console.Out.WriteLine("backstory - the analysis view");
         Console.Out.WriteLine();
-        Console.Out.WriteLine($"  → {host.Url}");
+        Console.Out.WriteLine($"  -> {host.Url}");
         Console.Out.WriteLine();
         Console.Out.WriteLine("  Open that address. Backstory stops when you close the tab.");
         Console.Out.WriteLine("  Everything stays on this machine.");

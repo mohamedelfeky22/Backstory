@@ -148,6 +148,28 @@ cannot change under us, and it needs no network at build time or run time.
 - **Prism.js** — smaller core, but its C# grammar is weaker on exactly the constructs above.
 - **Shiki** — best output by a distance, and it wants WASM and megabytes of grammars.
 
+### R5 revised during implementation — the fallback was taken
+
+**What shipped**: the hand-written tokeniser, in `wwwroot/render/highlight.js`. Nothing is vendored
+and `wwwroot/vendor/` does not exist.
+
+The difficulty argument above was not wrong and is not withdrawn: the shipped highlighter handles
+comments, strings (verbatim, raw and interpolated delimiters), numbers and keywords line by line,
+and it will under-colour something exotic. A block comment spanning lines is coloured only where its
+delimiters sit.
+
+What changed is which cost was judged larger. A 35 KB minified blob cannot be read, and it would
+have sat in **the one module that renders untrusted source**. This is a repository whose ban lists,
+subprocess allowlist and untrusted-content boundary all exist so that a reader can answer "what can
+this program do?" by reading it — and an unreviewable dependency at exactly that point would have
+been the weakest link in that chain by a distance. `UiAssetTests` asserts no asset references another
+origin; that assertion is worth more when every asset is one somebody has read.
+
+The trade is stated in the module's own header so the next reader meets it there rather than here.
+`RenderSafetyTests.TheHighlighterEmitsNodesRatherThanMarkup` holds the property that actually
+matters: it emits text nodes and spans, never markup, so a mis-coloured token is a cosmetic defect
+and cannot become an executable one.
+
 ---
 
 ## R6 — Rendering the diff

@@ -4,9 +4,10 @@
 // very connections the developer needs to see — the failing line and the diff that
 // touches it are the same fact told twice.
 
-import { el, box, fill, withRedactionChips } from "./text.js";
+import { el, box, withRedactionChips } from "./text.js";
 import { renderSuspects } from "./suspects.js";
 import { renderGit } from "./git.js";
+import { collect, noticesFor, unplaced } from "./notices.js";
 
 const UNRESOLVED_REASON = {
   no_file_info: "the trace carried no file for this frame",
@@ -17,6 +18,7 @@ const UNRESOLVED_REASON = {
 
 export function renderAnalysis(result) {
   const page = box("div", "analysis");
+  const caps = collect(result);
 
   page.appendChild(header(result));
 
@@ -24,15 +26,19 @@ export function renderAnalysis(result) {
     page.appendChild(prior(result.prior_occurrence));
   }
 
-  page.appendChild(renderSuspects(result));
+  page.appendChild(renderSuspects(result, caps));
 
-  const git = renderGit(result);
+  const git = renderGit(result, caps);
   if (git) page.appendChild(git);
 
-  page.appendChild(frames(result));
-  page.appendChild(notices(result));
-  page.appendChild(raw(result));
+  page.appendChild(frames(result, caps));
+  page.appendChild(raw(result, caps));
   page.appendChild(redaction(result));
+
+  // Anything the placement table does not know about. Visible and in the wrong place
+  // beats invisible: see notices.js.
+  const rest = unplaced(caps);
+  if (rest) page.appendChild(rest);
 
   return page;
 }
@@ -70,7 +76,7 @@ function prior(occurrence) {
 }
 
 /** Framework frames collapsed, the developer's own always visible (FR-017). */
-function frames(result) {
+function frames(result, caps) {
   const section = box("section", "frames");
   section.appendChild(el("h2", null, "Frames"));
 
@@ -96,6 +102,12 @@ function frames(result) {
     section.appendChild(disclosure);
   }
 
+  // The frame cap fired here, at the end of the list it cut. A developer looking for a
+  // frame that is not here needs to know the list stopped rather than that the frame
+  // did not resolve.
+  const cut = noticesFor(caps, "frames");
+  if (cut) section.appendChild(cut);
+
   return section;
 }
 
@@ -115,26 +127,8 @@ function frameRow(frame) {
   return row;
 }
 
-/** Every cap that fired, stated rather than left as a silent gap. */
-function notices(result) {
-  if (result.notices.length === 0) {
-    return document.createComment("no caps fired");
-  }
-
-  const section = box("section", "notices");
-  section.appendChild(el("h2", null, "What was left out"));
-
-  const list = box("ul", "notice-list");
-  for (const notice of result.notices) {
-    list.appendChild(el("li", "notice", notice.detail));
-  }
-
-  section.appendChild(list);
-  return section;
-}
-
 /** The original text, collapsed, so the developer can check us (FR-020). */
-function raw(result) {
+function raw(result, caps) {
   const disclosure = document.createElement("details");
   disclosure.className = "raw";
 
@@ -143,6 +137,12 @@ function raw(result) {
   disclosure.appendChild(summary);
 
   disclosure.appendChild(withRedactionChips(result.raw_input, "raw-text"));
+
+  // A paste that was truncated says so against the text itself, where a developer
+  // comparing this with their terminal will be looking.
+  const trimmed = noticesFor(caps, "raw");
+  if (trimmed) disclosure.appendChild(trimmed);
+
   return disclosure;
 }
 

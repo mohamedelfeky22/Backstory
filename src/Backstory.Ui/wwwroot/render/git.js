@@ -8,10 +8,20 @@
 
 import { el, box, withRedactionChips } from "./text.js";
 import { renderDiff } from "./diff.js";
+import { noticesFor } from "./notices.js";
 
-export function renderGit(result) {
+export function renderGit(result, caps) {
+  const bounded = noticesFor(caps, "git");
+
   if (result.git_evidence.length === 0) {
-    return null;
+    // Not "no section". A stage that ran out of time before reaching any file has
+    // something to say, and saying nothing would read as "nothing changed".
+    if (!bounded) return null;
+
+    const only = box("section", "git");
+    only.appendChild(el("h2", null, "What changed recently"));
+    only.appendChild(bounded);
+    return only;
   }
 
   const section = box("section", "git");
@@ -67,6 +77,8 @@ export function renderGit(result) {
 
     section.appendChild(item);
   }
+
+  if (bounded) section.appendChild(bounded);
 
   return section;
 }

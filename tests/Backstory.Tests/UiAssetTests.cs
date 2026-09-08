@@ -123,6 +123,79 @@ public sealed class UiAssetTests
         }
     }
 
+    /// <summary>
+    /// No modal dialog anywhere in the main flow (FR-035).
+    /// </summary>
+    /// <remarks>
+    /// Build Spec Section 7 rules them out for a reason that is easy to lose: a modal
+    /// takes the screen away from the thing the developer is reading, in the middle of
+    /// an incident, to ask a question the product could have answered itself. A folder
+    /// that cannot be used says so on the chooser (FR-005); a failed analysis says so
+    /// where the analysis would have been.
+    /// <para>
+    /// <c>alert</c>, <c>confirm</c> and <c>prompt</c> are worse than a styled modal:
+    /// they block the page thread entirely.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void NothingInTheInterfaceOpensAModal()
+    {
+        string[] modal = ["showModal(", "<dialog", "window.alert", "window.confirm", "window.prompt"];
+
+        foreach (var path in StaticAssets.Paths)
+        {
+            var text = Encoding.UTF8.GetString(StaticAssets.Read(path)!);
+
+            foreach (var pattern in modal)
+            {
+                Assert.False(text.Contains(pattern, StringComparison.OrdinalIgnoreCase),
+                    $"{path} contains {pattern}. FR-035: no modal dialogs in the main flow.");
+            }
+        }
+    }
+
+    /// <summary>
+    /// The analysis is one scrollable page, never tabs (FR-011, SC-013).
+    /// </summary>
+    /// <remarks>
+    /// Tabs hide the connections the developer needs to see. The failing line and the
+    /// diff that touches it are the same fact told twice, and putting them behind
+    /// different tabs means nobody ever sees them together — which is the moment
+    /// Section 3.3 calls the demo.
+    /// </remarks>
+    [Fact]
+    public void TheAnalysisIsOnePageRatherThanTabs()
+    {
+        var analysis = Encoding.UTF8.GetString(StaticAssets.Read("/render/analysis.js")!);
+
+        Assert.DoesNotContain("role=\"tab", analysis, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("tabpanel", analysis, StringComparison.OrdinalIgnoreCase);
+
+        // Everything the document carries is appended to one node, in a fixed order.
+        Assert.Contains("page.appendChild", analysis, StringComparison.Ordinal);
+    }
+
+    /// <summary>The privacy indicator is on the shell, so it is visible at all times (FR-028).</summary>
+    /// <remarks>
+    /// On the chrome rather than inside a screen: an indicator that disappears when the
+    /// analysis is rendering is absent at exactly the moment a developer is wondering
+    /// what just happened to their stack trace.
+    /// </remarks>
+    [Fact]
+    public void ThePrivacyIndicatorIsAlwaysOnScreen()
+    {
+        var html = Encoding.UTF8.GetString(StaticAssets.Read("/")!);
+
+        Assert.Contains("Local only", html, StringComparison.Ordinal);
+
+        // Outside <main>, which is the element the screens replace.
+        var indicator = html.IndexOf("Local only", StringComparison.Ordinal);
+        var main = html.IndexOf("<main", StringComparison.Ordinal);
+
+        Assert.True(indicator < main,
+            "the privacy indicator is inside the screen area, so it vanishes when a screen renders.");
+    }
+
     private static IEnumerable<string> Imports(string source)
     {
         foreach (var line in source.Split('\n'))
