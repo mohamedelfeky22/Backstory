@@ -219,10 +219,10 @@ public sealed class GitEvidenceTests : IDisposable
         _repo.Commit("two files");
         _repo.Write("src/A.cs", "1\nCHANGED\n3\n");
 
-        var (evidence, exhausted) = GitEvidenceReader.Read(
+        var (evidence, notices) = GitEvidenceReader.Read(
             _repo.Root, [(a, 2), (b, 2)], Options());
 
-        Assert.False(exhausted);
+        Assert.Empty(notices);
         Assert.Equal(2, evidence.Count);
         Assert.All(evidence, e => Assert.Null(e.Validate()));
 

@@ -43,7 +43,7 @@ public static class AnalysisPipeline
         var (windows, demoted, sourceNotices) = ReadWindows(redactor, frames, options.Context);
         frames = demoted;
 
-        var gitEvidence = GatherGitEvidence(redactor, project.Root, frames, options);
+        var (gitEvidence, gitNotices) = GatherGitEvidence(redactor, project.Root, frames, options);
 
         // Memory is consulted before ranking, because "this error was solved here
         // before" is one of the two very-high signals and cannot fire retroactively.
@@ -61,6 +61,7 @@ public static class AnalysisPipeline
 
         var notices = new List<CapNotice>(captured.CapsApplied);
         notices.AddRange(sourceNotices);
+        notices.AddRange(gitNotices);
 
         if (parsed.Truncated)
         {
@@ -153,12 +154,12 @@ public static class AnalysisPipeline
     /// Principle VIII does not stop applying because the text came from a repository
     /// rather than from a paste.
     /// </remarks>
-    private static IReadOnlyList<GitEvidence> GatherGitEvidence(
+    private static (IReadOnlyList<GitEvidence> Evidence, IReadOnlyList<CapNotice> Notices) GatherGitEvidence(
         Redactor redactor, string projectRoot, IReadOnlyList<Frame> frames, AnalysisOptions options)
     {
         if (!options.IncludeGit)
         {
-            return [];
+            return ([], []);
         }
 
         var targets = new List<(string Path, int Line)>();
@@ -172,16 +173,16 @@ public static class AnalysisPipeline
 
         if (targets.Count == 0)
         {
-            return [];
+            return ([], []);
         }
 
-        var (evidence, _) = GitEvidenceReader.Read(projectRoot, targets, new GitEvidenceOptions
+        var (evidence, notices) = GitEvidenceReader.Read(projectRoot, targets, new GitEvidenceOptions
         {
             Now = options.Now,
             RecencyWindow = options.RecencyWindow,
         });
 
-        return Redact(redactor, evidence);
+        return (Redact(redactor, evidence), notices);
     }
 
     private static IReadOnlyList<GitEvidence> Redact(Redactor redactor, IReadOnlyList<GitEvidence> evidence)

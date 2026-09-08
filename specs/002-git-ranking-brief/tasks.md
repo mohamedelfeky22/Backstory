@@ -303,3 +303,24 @@ separable and can run alongside from the start.
 - The dependency-change signal (part of T040) is the one piece most safely deferred if the week runs
   short. It costs a medium-weight signal, not a wrong answer.
 - Commit after each task or logical group. Stop at any checkpoint to validate a story on its own.
+
+---
+
+## Phase 8: Convergence
+
+**Purpose**: Close the gap between the artefacts and the code as it stands. Appended by
+`/speckit-converge` on 2026-09-08, assessed against constitution v3.0.0.
+
+- [X] T083 **CRITICAL** Report every Git bound that fires. `GitEvidenceReader` returns `BudgetExhausted` and `AnalysisPipeline` discards it; `HistoryReader` returns `truncated` and `GitEvidenceReader` discards it; `WorkingChange.DiffTruncated` is set and never surfaced. Emit a `CapNotice` for each, in `src/Backstory.Git/GitEvidenceReader.cs` and `src/Backstory.Analysis/AnalysisPipeline.cs`, per FR-009 and Constitution VII (contradicts). **Three Git bounds currently truncate the evidence silently** — the same defect class as the Week 1 file-size cap, and the reason Principle VII exists: a developer who cannot tell "nothing changed" from "we stopped looking" has been told nothing
+- [ ] T084 Persist frames, evidence and runs, not only projects and cases, in `src/Backstory.Memory/CaseStore.cs` per FR-016 (missing). All five tables are created by `StoreSchema`; three are never written, so the store records that an error happened and nothing about what was found
+- [ ] T085 Benchmark analysis **with Git enabled** on a mid-size repository, in `tests/Backstory.Tests/PerformanceTests.cs` per SC-012 (missing). The Git stage spawns four subprocesses per resolved frame plus two probes — up to roughly 100 spawns at the 25-window cap — and Week 1 already spent 694 ms of the 2-second budget. Measure the spawn cost specifically, because if the budget is missed that is where it will have gone
+- [ ] T086 [P] Test the Git edge cases the spec lists: shallow clone, detached HEAD, mid-rebase, empty repository, untracked file, non-UTF-8 commit metadata, in `tests/Backstory.Tests/GitEdgeCaseTests.cs` (missing). Each must degrade with a named reason rather than failing the analysis
+- [ ] T087 [P] Assert determinism with **Git enabled** and a fixed clock, in `tests/Backstory.Tests/GuaranteesTests.cs` per FR-035 and SC-013 (missing). Determinism is currently asserted only with both stateful stages switched off, which tests the least interesting path
+- [ ] T088 [P] Validate emitted JSON against `contracts/analysis-output.schema.json` **by loading the file**, in `tests/Backstory.Tests/JsonContractTests.cs` (missing). The test currently re-lists field names by hand, which is precisely how the schema stayed at version 1 while the code emitted three properties it did not declare
+- [ ] T089 [P] Assert nothing is written outside `.backstory/` and the case store (FR-036), and re-verify no network request with the Git stage running (SC-014), in `tests/Backstory.Tests/GuaranteesTests.cs` (missing). Two projects may now write files where none could before
+- [ ] T090 Decide what `--mark-solved` should do about recording. It currently runs the full analysis first, so it records a fresh occurrence and then marks it solved, inflating `occurrence_count` by one on every invocation, in `src/Backstory.Cli/Program.cs` per FR-021 (partial). Defensible — the error did occur — but probably not what the flag implies. Either skip recording under the flag or say so in the help text
+- [ ] T091 [P] Update `CLAUDE.md` for Week 2: four new projects, the narrowed bans, and the clock-as-input rule, per plan (missing). It still states that `Process` is banned repository-wide and that no project may read a clock, both of which stopped being true in T006-T008 — a governing document that describes the wrong rules is worse than none
+- [ ] T092 Run the full `quickstart.md` validation, all eleven scenarios, and record the Week 2 exit check (missing)
+
+**Checkpoint**: T083 is a real defect in shipped behaviour. T084 and T085 decide whether the
+store and the performance budget are genuinely met rather than nominally.

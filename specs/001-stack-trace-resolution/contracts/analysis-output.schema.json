@@ -368,8 +368,12 @@
             "line_length",
             "frame_count",
             "window_count",
-            "file_size"
-          ]
+            "file_size",
+            "git_stage_budget",
+            "commit_history",
+            "diff_size"
+          ],
+          "description": "Which bound fired. Every bound that fires is reported: a truncated analysis that says it was truncated is honest, one that does not is misleading (FR-009, Principle VII)."
         },
         "limit": {
           "type": "integer",

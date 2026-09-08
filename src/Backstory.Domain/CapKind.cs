@@ -16,4 +16,13 @@ public enum CapKind
     [JsonStringEnumMemberName("frame_count")] FrameCount,
     [JsonStringEnumMemberName("window_count")] WindowCount,
     [JsonStringEnumMemberName("file_size")] FileSize,
+
+    /// <summary>The Git stage ran out of time before reaching every file.</summary>
+    [JsonStringEnumMemberName("git_stage_budget")] GitStageBudget,
+
+    /// <summary>A file's commit list was longer than the cap.</summary>
+    [JsonStringEnumMemberName("commit_history")] CommitHistory,
+
+    /// <summary>An uncommitted diff was larger than the cap.</summary>
+    [JsonStringEnumMemberName("diff_size")] DiffSize,
 }
