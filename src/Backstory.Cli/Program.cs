@@ -23,7 +23,20 @@ internal static class Program
     private const int ExitNoSuspects = 1;
     private const int ExitUsage = 2;
 
-    private static int Main(string[] args)
+    /// <summary>
+    /// The entry point, and the exit codes are a contract.
+    /// </summary>
+    /// <remarks>
+    /// Internal rather than private so <c>ExitCodeTests</c> can call it. `contracts/cli.md`
+    /// fixes 0, 1 and 2 and says they may not change without a schema version bump, and
+    /// until Week 3's review nothing exercised them — the distinction the contract calls
+    /// deliberate rested on nobody editing this method carelessly.
+    /// <para>
+    /// Accessibility does not affect entry-point selection, so this costs nothing at run
+    /// time.
+    /// </para>
+    /// </remarks>
+    internal static int Main(string[] args)
     {
         var options = CommandLineOptions.Parse(args);
 
