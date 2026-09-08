@@ -38,7 +38,7 @@ public static partial class WorkingChangeReader
         return new WorkingChange
         {
             HasChanges = combined.Length > 0,
-            TouchesFailingLine = combined.Length > 0 && CoversLine(combined, failingLine),
+            TouchesFailingLine = combined.Length > 0 && CoversChangedLine(combined, failingLine),
             Diff = combined,
             DiffTruncated = truncated,
         };
@@ -80,7 +80,7 @@ public static partial class WorkingChangeReader
     /// a removed line no longer exists at that position in the file that ran.
     /// </para>
     /// </remarks>
-    private static bool CoversLine(string diff, int line)
+    internal static bool CoversChangedLine(string diff, int line)
     {
         if (line < 1)
         {

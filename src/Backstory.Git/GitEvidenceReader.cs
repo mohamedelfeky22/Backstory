@@ -63,6 +63,12 @@ public static class GitEvidenceReader
 
         var root = probe.RepositoryRoot!;
         var since = options.Now - options.RecencyWindow;
+        // One read of the whole working diff, split per file, rather than two
+        // subprocess spawns each. At the window cap that is fifty spawns saved, and
+        // measurement showed spawns were the entire cost of this stage.
+        var diffs = WorkingDiffIndex.Read(root);
+        var history = CommitHistoryIndex.Read(root, targets.Select(t => t.Path).ToList(), since);
+
         var stopwatch = Stopwatch.StartNew();
         var evidence = new List<GitEvidence>(targets.Count);
         var notices = new List<CapNotice>();
@@ -86,8 +92,8 @@ public static class GitEvidenceReader
             }
 
             var attribution = BlameReader.Read(root, path, line);
-            var (commits, moreCommits) = HistoryReader.Read(root, path, since);
-            var change = WorkingChangeReader.Read(root, path, line);
+            var (commits, moreCommits) = history.For(root, path);
+            var change = diffs.For(root, path, line);
 
             if (moreCommits)
             {
