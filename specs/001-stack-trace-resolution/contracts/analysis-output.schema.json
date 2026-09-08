@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://backstory.local/schemas/analysis-output-v1.json",
   "title": "Backstory Analysis Output",
-  "description": "Machine-readable result of `backstory analyze --json`. Stable contract consumed by the corpus runner. Versioned by schema_version. Version 2 adds raw_input, git_evidence and suspects for feature 002; version 1 documents are still valid documents, they simply predate those fields.",
+  "description": "Machine-readable result of `backstory analyze --json`. Stable contract consumed by the corpus runner. Versioned by schema_version. Version 2 adds raw_input, git_evidence, suspects and the case-memory fields (signature, prior_occurrence, case_id, memory_unavailable) for feature 002; version 1 documents are still valid documents, they simply predate those fields.",
   "type": "object",
   "required": [
     "schema_version",
@@ -22,7 +22,7 @@
     "schema_version": {
       "type": "integer",
       "const": 2,
-      "description": "Bumped on any change to this document's shape. 1: feature 001. 2: feature 002 adds raw_input, git_evidence and suspects."
+      "description": "Bumped on any change to this document's shape. 1: feature 001. 2: feature 002 adds raw_input, git_evidence, suspects and the case-memory fields."
     },
     "project": {
       "type": "object",
@@ -89,6 +89,23 @@
       "items": {
         "$ref": "#/$defs/codeWindow"
       }
+    },
+    "prior_occurrence": {
+      "$ref": "#/$defs/priorOccurrence",
+      "description": "An earlier occurrence of this error in this project. Omitted when the store knows none, when memory was skipped, or when the store was unavailable."
+    },
+    "signature": {
+      "$ref": "#/$defs/errorSignature",
+      "description": "The identity this error was recorded under. Omitted only when no signature could be computed."
+    },
+    "case_id": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The case this analysis was recorded as. Omitted when memory was skipped or the store was unavailable, which is the same condition that leaves memory_unavailable set."
+    },
+    "memory_unavailable": {
+      "type": "string",
+      "description": "Why case memory could not be used. Present only when it could not be; a cap notice would have been the wrong shape, since nothing was withheld."
     },
     "redaction": {
       "type": "object",
@@ -349,6 +366,70 @@
             "utf16be",
             "fallback"
           ]
+        }
+      }
+    },
+    "priorOccurrence": {
+      "type": "object",
+      "required": [
+        "case_id",
+        "first_seen_at",
+        "last_seen_at",
+        "occurrence_count",
+        "status"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "case_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "first_seen_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "last_seen_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "occurrence_count": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Prior occurrences only. The run producing this document is recorded after the lookup, so it never counts itself."
+        },
+        "status": {
+          "enum": [
+            "new",
+            "analysed",
+            "sent",
+            "solved",
+            "discarded"
+          ]
+        },
+        "resolution": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Null until agent runs supply a diff and an explanation."
+        }
+      }
+    },
+    "errorSignature": {
+      "type": "object",
+      "required": [
+        "value",
+        "normalised"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "type": "string",
+          "description": "Stable identity for this kind of error."
+        },
+        "normalised": {
+          "type": "string",
+          "description": "The text that was hashed, kept so a developer can check WHY two errors were treated as the same one."
         }
       }
     },

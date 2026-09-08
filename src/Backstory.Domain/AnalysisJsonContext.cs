@@ -25,6 +25,13 @@ namespace Backstory.Domain;
 /// </remarks>
 [JsonSourceGenerationOptions(WriteIndented = true)]
 [JsonSerializable(typeof(AnalysisResult))]
+
+// Evidence payloads for the case store. Each is declared because Native AOT forbids
+// the reflection-based overloads, and a store that silently failed to serialise would
+// leave a case recorded with nothing attached to it.
+[JsonSerializable(typeof(IReadOnlyList<CodeWindow>))]
+[JsonSerializable(typeof(IReadOnlyList<GitEvidence>))]
+[JsonSerializable(typeof(IReadOnlyList<Suspect>))]
 public sealed partial class AnalysisJsonContext : JsonSerializerContext
 {
 }

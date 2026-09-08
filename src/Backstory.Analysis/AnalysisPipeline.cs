@@ -45,10 +45,20 @@ public static class AnalysisPipeline
 
         var (gitEvidence, gitNotices) = GatherGitEvidence(redactor, project.Root, frames, options);
 
-        // Memory is consulted before ranking, because "this error was solved here
-        // before" is one of the two very-high signals and cannot fire retroactively.
         var signature = SignatureCalculator.Compute(parsed.Error, captured.Kind);
-        var (prior, memoryUnavailable) = ConsultMemory(redactor, project, captured, parsed, signature, options);
+
+        // The store is opened once and held across the whole tail of the pipeline,
+        // because the two things it does happen at opposite ends of it. The lookup has
+        // to run before ranking - "this error was solved here before" is one of the two
+        // very-high signals and cannot fire retroactively - while the record has to run
+        // after, because frames, evidence and suspects are what is worth remembering
+        // and none of them exist yet.
+        using var store = options.IncludeMemory
+            ? new CaseStore(options.StorePath ?? CaseStore.DefaultPath())
+            : null;
+
+        var available = store is { IsAvailable: true };
+        var prior = available ? store!.FindPrior(project.Root, signature) : null;
 
         var suspects = SuspectRanker.Rank(frames, gitEvidence, new RankingContext
         {
@@ -73,7 +83,7 @@ public static class AnalysisPipeline
             });
         }
 
-        return new AnalysisResult
+        var result = new AnalysisResult
         {
             Project = project,
             Kind = captured.Kind,
@@ -85,48 +95,48 @@ public static class AnalysisPipeline
             Suspects = suspects,
             PriorOccurrence = prior,
             Signature = signature,
-            MemoryUnavailable = memoryUnavailable,
+            MemoryUnavailable = store?.Unavailable,
             Notices = notices,
             ResolvedCount = CountResolved(frames),
             Redaction = redactor.Report(),
         };
+
+        return available
+            ? RecordCase(store!, redactor, captured, parsed, signature, options, result)
+            : result;
     }
 
     /// <summary>
-    /// Looks up a prior occurrence and records this one.
+    /// Files the finished analysis, and stamps the result with the case identifier.
     /// </summary>
     /// <remarks>
+    /// Recorded last, and deliberately. A case row on its own says only that an error
+    /// happened; the frames, the source windows, the Git evidence and the ranked
+    /// suspects are what the analysis actually found, and they exist only once the
+    /// pipeline has finished. Filing the case early and the detail never was the gap
+    /// that made the store a counter rather than a memory.
+    /// <para>
+    /// The identifier travels back out on the result so that the delivery layer can
+    /// attach the brief it composes to the same case (FR-016).
+    /// </para>
+    /// <para>
     /// Every failure here degrades. A developer runs this while something is already
-    /// broken, and a locked or missing database is not a reason to withhold the
-    /// analysis they came for - it costs case memory and nothing else, and the notice
-    /// says so rather than leaving them to wonder.
+    /// broken, and a locked database is not a reason to withhold the analysis they came
+    /// for - it costs case memory and nothing else.
+    /// </para>
     /// </remarks>
-    private static (PriorOccurrence? Prior, string? Unavailable) ConsultMemory(
+    private static AnalysisResult RecordCase(
+        CaseStore store,
         Redactor redactor,
-        ProjectInfo project,
         CapturedOutput captured,
         ParseOutcome parsed,
         ErrorSignature signature,
-        AnalysisOptions options)
+        AnalysisOptions options,
+        AnalysisResult result)
     {
-        if (!options.IncludeMemory)
+        var caseId = store.Record(new CaseRecord
         {
-            return (null, null);
-        }
-
-        using var store = new CaseStore(options.StorePath ?? CaseStore.DefaultPath());
-
-        if (!store.IsAvailable)
-        {
-            return (null, store.Unavailable);
-        }
-
-        // Look up BEFORE recording, or every error would find itself.
-        var prior = store.FindPrior(project.Root, signature);
-
-        store.Record(new CaseRecord
-        {
-            ProjectRoot = project.Root,
+            ProjectRoot = result.Project.Root,
             Signature = signature,
             Kind = captured.Kind,
             ErrorType = parsed.Error?.Type,
@@ -137,12 +147,21 @@ public static class AnalysisPipeline
             // anything printed to a terminal.
             ErrorMessage = parsed.Error is null ? null : redactor.Text(parsed.Error.Message),
             RawInput = redactor.Text(captured.Raw),
-            DetectedLanguage = project.DetectedLanguage?.ToString(),
-            BuildSystem = project.BuildSystem?.ToString(),
+            DetectedLanguage = result.Project.DetectedLanguage?.ToString(),
+            BuildSystem = result.Project.BuildSystem?.ToString(),
             At = options.Now,
         });
 
-        return (prior, null);
+        if (caseId is not { } id)
+        {
+            return result;
+        }
+
+        // Everything on the result has already been through the redactor, which is why
+        // the evidence is written from it rather than from the raw stage outputs.
+        store.RecordEvidence(id, result);
+
+        return result with { CaseId = id };
     }
 
     /// <summary>

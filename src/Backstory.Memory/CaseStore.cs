@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using Backstory.Domain;
 using Microsoft.Data.Sqlite;
 
@@ -193,6 +194,122 @@ public sealed class CaseStore : IDisposable
             // remember it is not a reason to withhold it.
             return null;
         }
+    }
+
+    /// <summary>
+    /// Attaches the frames, evidence and suspects to a recorded case.
+    /// </summary>
+    /// <remarks>
+    /// Build Spec Section 10 keeps these in three tables, and without them the store
+    /// records that an error happened and nothing about what was found — which makes
+    /// it a counter rather than a memory. Week 4 reads them back to show a developer
+    /// what the agent was told last time.
+    /// <para>
+    /// Everything written here has already been redacted by the pipeline. The store
+    /// persists and outlives the run, so an unmasked secret written into it would sit
+    /// in a developer's home directory indefinitely.
+    /// </para>
+    /// </remarks>
+    public void RecordEvidence(long caseId, AnalysisResult result)
+    {
+        if (_connection is null)
+        {
+            return;
+        }
+
+        try
+        {
+            using var transaction = _connection.BeginTransaction();
+
+            InsertFrames(caseId, result.Frames, transaction);
+
+            InsertEvidence(caseId, "code_window",
+                JsonSerializer.Serialize(result.Windows, AnalysisJsonContext.Default.IReadOnlyListCodeWindow), transaction);
+
+            if (result.GitEvidence.Count > 0)
+            {
+                InsertEvidence(caseId, "git_blame",
+                    JsonSerializer.Serialize(result.GitEvidence, AnalysisJsonContext.Default.IReadOnlyListGitEvidence), transaction);
+            }
+
+            if (result.Suspects.Count > 0)
+            {
+                InsertEvidence(caseId, "suspects",
+                    JsonSerializer.Serialize(result.Suspects, AnalysisJsonContext.Default.IReadOnlyListSuspect), transaction);
+            }
+
+            transaction.Commit();
+        }
+        catch (Exception ex) when (ex is SqliteException or JsonException)
+        {
+            // The analysis is already on its way to the developer. Failing to file the
+            // detail is not a reason to withhold it.
+        }
+    }
+
+    /// <summary>Records the brief that was produced for a case.</summary>
+    /// <remarks>
+    /// The agent columns stay null until Week 4 supplies a run's output, diff and
+    /// explanation. The row exists now so that arriving is an update rather than a
+    /// migration against a store holding real history.
+    /// </remarks>
+    public void RecordRun(long caseId, string briefText, int tokenEstimate, int redactionCount, DateTimeOffset at)
+    {
+        if (_connection is null)
+        {
+            return;
+        }
+
+        try
+        {
+            using var command = _connection.CreateCommand();
+            command.CommandText = """
+                INSERT INTO runs (case_id, brief_text, token_estimate, redaction_count, started_at)
+                VALUES ($case, $brief, $tokens, $redactions, $at);
+                """;
+            command.Parameters.AddWithValue("$case", caseId);
+            command.Parameters.AddWithValue("$brief", briefText);
+            command.Parameters.AddWithValue("$tokens", tokenEstimate);
+            command.Parameters.AddWithValue("$redactions", redactionCount);
+            command.Parameters.AddWithValue("$at", Format(at));
+            command.ExecuteNonQuery();
+        }
+        catch (SqliteException)
+        {
+        }
+    }
+
+    private void InsertFrames(long caseId, IReadOnlyList<Frame> frames, SqliteTransaction transaction)
+    {
+        foreach (var frame in frames)
+        {
+            using var command = _connection!.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = """
+                INSERT INTO frames (case_id, ordinal, raw, symbol, file, line, is_user_code, resolved_path)
+                VALUES ($case, $ordinal, $raw, $symbol, $file, $line, $user, $resolved);
+                """;
+            command.Parameters.AddWithValue("$case", caseId);
+            command.Parameters.AddWithValue("$ordinal", frame.Ordinal);
+            command.Parameters.AddWithValue("$raw", frame.Raw);
+            command.Parameters.AddWithValue("$symbol", (object?)frame.Symbol ?? DBNull.Value);
+            command.Parameters.AddWithValue("$file", (object?)frame.FileRef ?? DBNull.Value);
+            command.Parameters.AddWithValue("$line", (object?)frame.Line ?? DBNull.Value);
+            command.Parameters.AddWithValue("$user", frame.IsUserCode ? 1 : 0);
+            command.Parameters.AddWithValue("$resolved", (object?)frame.ResolvedPath ?? DBNull.Value);
+            command.ExecuteNonQuery();
+        }
+    }
+
+    private void InsertEvidence(long caseId, string kind, string payload, SqliteTransaction transaction)
+    {
+        using var command = _connection!.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "INSERT INTO evidence (case_id, kind, payload_json) VALUES ($case, $kind, $payload);";
+        command.Parameters.AddWithValue("$case", caseId);
+        command.Parameters.AddWithValue("$kind", kind);
+        command.Parameters.AddWithValue("$payload", payload);
+        command.ExecuteNonQuery();
     }
 
     /// <summary>Marks every case with this signature in this project as solved.</summary>

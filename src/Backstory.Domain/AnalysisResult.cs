@@ -62,6 +62,17 @@ public sealed record AnalysisResult
     public ErrorSignature? Signature { get; init; }
 
     /// <summary>
+    /// The identifier this case was recorded under, when it was recorded.
+    /// </summary>
+    /// <remarks>
+    /// Carried so the delivery layer can attach a run to the case it belongs to. Null
+    /// when memory was skipped or unavailable.
+    /// </remarks>
+    [JsonPropertyName("case_id")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? CaseId { get; init; }
+
+    /// <summary>
     /// Why case memory could not be used, when it could not be.
     /// </summary>
     /// <remarks>

@@ -126,6 +126,8 @@ internal static class Program
 
         Console.Out.Write(brief.Markdown);
 
+        RecordRun(result, brief, now);
+
         try
         {
             var path = BriefWriter.Write(
@@ -147,6 +149,37 @@ internal static class Program
             Console.Error.WriteLine(
                 $"backstory: the brief is about {brief.EstimatedTokens} tokens, over the {brief.Budget} budget, "
                 + "and could not be reduced further.");
+        }
+    }
+
+    /// <summary>
+    /// Files the brief against the case the analysis recorded.
+    /// </summary>
+    /// <remarks>
+    /// This is the delivery layer's half of FR-016, and it lives here rather than in
+    /// the pipeline because the brief does not exist until a user has asked for one.
+    /// A run without a brief is not a run: the JSON and text renderings are the
+    /// developer reading the analysis themselves, not handing it to an agent.
+    /// <para>
+    /// The agent columns stay null until Week 4. What is recorded now is what was
+    /// handed over and how big it was, which is what makes a later "the brief was
+    /// truncated" answerable from the store rather than from memory.
+    /// </para>
+    /// </remarks>
+    private static void RecordRun(Domain.AnalysisResult result, Domain.Brief brief, DateTimeOffset now)
+    {
+        // Null when the case store is off or was unavailable. Both are already
+        // reported; neither is a reason to say anything more here.
+        if (result.CaseId is not { } caseId)
+        {
+            return;
+        }
+
+        using var store = new Memory.CaseStore(Memory.CaseStore.DefaultPath());
+
+        if (store.IsAvailable)
+        {
+            store.RecordRun(caseId, brief.Markdown, brief.EstimatedTokens, brief.RedactionCount, now);
         }
     }
 
