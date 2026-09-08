@@ -1,0 +1,223 @@
+# Tasks: The Analysis View
+
+**Input**: Design documents from `/specs/003-analysis-view/`
+
+**Prerequisites**: [plan.md](./plan.md), [spec.md](./spec.md), [research.md](./research.md), [data-model.md](./data-model.md), [contracts/](./contracts/)
+
+**Tests**: **Included and mandatory.** Two of this week's surfaces cannot be reviewed into
+correctness. Who may talk to the host is a security property, and whether captured text can act is
+the untrusted-content boundary read a second way — both need a test that fails when someone reaches
+for the convenient thing.
+
+**Architecture and style**: Every task is bound by [`CLAUDE.md`](../../CLAUDE.md). Three rules carry
+more weight than usual this week:
+
+- **No new interfaces.** The codebase has none of its own. A host, a guard and five handlers are
+  concrete types calling concrete types.
+- **The Dependency Rule stays compiler-enforced.** `Backstory.Ui` is a delivery-layer sibling of
+  `Backstory.Cli`; nothing inner references it.
+- **The front end has no build step.** Plain HTML, CSS and ES modules, embedded as resources.
+  `dotnet publish` remains the whole build, and a `package.json` appearing anywhere is a defect.
+
+**Organization**: Grouped by user story so each is independently implementable and testable.
+
+## Format: `[ID] [P?] [Story] Description`
+
+- **[P]**: Can run in parallel (different files, no dependencies)
+- **[Story]**: US1 paste-to-analysis · US2 choosing a project · US3 checking the parse · US4 privacy and redaction · US5 recent cases
+
+## Path Conventions
+
+One new project, `src/Backstory.Ui/`, with the front end embedded under its `wwwroot/`. Tests in
+`tests/Backstory.Tests/`. Requirement identifiers `FR-0xx` and `SC-0xx` refer to **this feature's**
+spec, not Week 1's or Week 2's.
+
+---
+
+## Phase 1: Setup — the project, and a ban that tightens as it narrows
+
+**Purpose**: Create `Backstory.Ui`, wire the Dependency Rule, and close the listener hole the spike
+found before writing anything that listens.
+
+- [ ] T001 Create `src/Backstory.Ui` referencing `Backstory.Analysis`, `Backstory.Memory` and `Backstory.Brief`, and add it to `Backstory.slnx`
+- [ ] T002 Reference `Backstory.Ui` from `src/Backstory.Cli` and `tests/Backstory.Tests`, keeping every arrow pointing inward and nothing inner pointing out
+- [ ] T003 **Tighten** the default ban list: add `T:System.Net.HttpListener` and `T:System.Net.HttpListenerContext` to `BannedSymbols.txt` and to the `Git`, `Writer` and `Cli` lists. **Nothing stops any project opening a listener today** — the research spike compiled clean under the default list, so the guarantee currently reads stronger than it is
+- [ ] T004 Narrow it for one project: `BannedSymbols.Ui.txt` permitting `HttpListener` and keeping every outbound ban — `HttpClient`, `Socket`, `TcpClient`, `WebClient`, `WebRequest`, `Dns` — because Principle III admits no exception and listening is not dialling. Select it in `Directory.Build.targets` under `BackstoryUiProject`
+- [ ] T005 Extend `tests/Backstory.Tests/BanNarrowingTests.cs`: `HttpListener` appears in exactly one project, every list still bans every outbound type, and `BannedSymbols.Ui.txt` is not silently the default list
+- [ ] T006 [P] Verify Native AOT still publishes with the new project referenced, and record the binary size delta against the 5.3 MB baseline
+
+**Checkpoint**: the solution builds, the Dependency Rule holds, and exactly one project may listen.
+
+---
+
+## Phase 2: Foundational — the host, and who is allowed to talk to it
+
+**Purpose**: Everything every story needs. This phase is the security surface of the week.
+
+**⚠️ CRITICAL**: No story work begins until the guard is written and tested. A loopback port that
+reads a developer's source is not something to secure afterwards.
+
+- [ ] T007 `src/Backstory.Ui/SessionToken.cs`: 256 bits from a cryptographic RNG at startup, held in memory, never written to disk and never logged. A constant-time comparison, because a token check that leaks timing is a token check that can be guessed
+- [ ] T008 `src/Backstory.Ui/LocalHost.cs`: bind `http://127.0.0.1:<port>/` — loopback only, never `0.0.0.0`. `HttpListener` needs a concrete port, so try a small fixed range and report plainly when every one is taken
+- [ ] T009 `src/Backstory.Ui/RequestGuard.cs`: the five checks of [contracts/ui-api.md](./contracts/ui-api.md) — method, `Host`, `Origin`, `Sec-Fetch-Site`, session token. A refusal discloses nothing beyond its status code
+- [ ] T010 `src/Backstory.Ui/ResponseWriter.cs`: status, JSON and asset bodies, and the security headers on **every** response — the CSP of the contract, `nosniff`, `no-referrer`, `no-store`
+- [ ] T011 `src/Backstory.Ui/StaticAssets.cs`: embedded-resource lookup by a fixed name table and content types by extension. The request path is **matched against the table, never joined to a directory** — that is what makes traversal impossible rather than merely guarded against
+- [ ] T012 `src/Backstory.Ui/Router.cs`: path and method to handler, by `switch`. No framework, no registry, no attribute scanning — the last of those is reflection and AOT forbids it
+- [ ] T013 `tests/Backstory.Tests/RequestGuardTests.cs`: a foreign `Origin` is refused, a cross-site `Sec-Fetch-Site` is refused, a wrong token is refused, a missing token is refused, and the interface's own request is allowed. **This is the test that stops a page in the developer's browser driving a program that reads their source**
+- [ ] T014 [P] `tests/Backstory.Tests/LocalHostTests.cs`: binds loopback only and is unreachable on the machine's real address; picks another port when the first is taken; reports honestly when none are free
+- [ ] T015 [P] `tests/Backstory.Tests/UiAssetTests.cs`: every asset the front end references is embedded; no asset references an external URL; the CSP header is present on every response; no request path can escape the name table
+- [ ] T016 `src/Backstory.Ui/HostLifetime.cs` and `POST /api/heartbeat`: the host exits when no client has been present for the grace period. **This exists solely to satisfy Principle IV** — without it the obvious implementation runs until killed, which is a daemon by another name. It is not an optimisation and must not be removed as one
+- [ ] T017 `src/Backstory.Cli/Program.cs`: a `serve` mode that starts the host and prints the URL. **It does not launch a browser** — that is a process spawn, and Principle VI names the only two that are permitted (research R2)
+- [ ] T018 [P] `tests/Backstory.Tests/HostLifetimeTests.cs`: the host exits after the grace period with no heartbeat, and stays up while heartbeats arrive
+
+**Checkpoint**: the host serves a page, refuses everyone else, and stops when nobody is looking.
+
+---
+
+## Phase 3: User Story 1 — Paste an error and see my own code (Priority: P1) 🎯 MVP
+
+**Goal**: The moment Build Spec Section 3.3 calls the product demo.
+
+**Independent test**: with a project selected, paste a real trace with an uncommitted edit to the
+failing line and confirm the analysis appears with no further action, the failing line marked and
+the diff prominent.
+
+- [ ] T019 [US1] `src/Backstory.Ui/Handlers/AnalyzeHandler.cs`: `POST /api/analyze` runs `AnalysisPipeline.Run` against the current project and returns **the analysis document as published**, `schema_version: 2` — the same bytes `backstory --json` prints, not a browser-shaped variant (research R7)
+- [ ] T020 [US1] The clock is read once, here, at the edge, and passed inward as `AnalysisOptions.Now`. `Backstory.Ui` must not be able to read a clock; add it to the ban list rather than relying on discipline
+- [ ] T021 [P] [US1] `src/Backstory.Ui/wwwroot/index.html`: the shell, dark by default, with the session token in a `<meta>` element and no inline script — the CSP forbids inline execution, which is the point
+- [ ] T022 [P] [US1] `src/Backstory.Ui/wwwroot/app.css`: the dark theme, the two screens, and a layout that stays readable in a narrow window beside an editor
+- [ ] T023 [US1] `src/Backstory.Ui/wwwroot/render/text.js`: **the only place captured text becomes a DOM node.** `textContent`, never `innerHTML`. Every other renderer goes through it
+- [ ] T024 [US1] `src/Backstory.Ui/wwwroot/app.js`: screen state, `fetch` with the session token, and the paste handler that starts an analysis with no submit button (FR-007)
+- [ ] T025 [US1] `src/Backstory.Ui/wwwroot/render/analysis.js`: the document to a single scrollable page in fixed order — error, suspects, code, git, raw. Never tabs (FR-011)
+- [ ] T026 [US1] `src/Backstory.Ui/wwwroot/render/suspects.js`: the ranked list, each suspect's signals as labelled chips, top suspect expanded by default (FR-013, FR-014)
+- [ ] T027 [US1] `src/Backstory.Ui/wwwroot/render/source.js`: the source window with the failing line visually distinguished, read-only, with line numbers (FR-015, FR-016)
+- [ ] T028 [US1] Vendor `highlight.js` core plus the reference language and corpus fallback grammars into `wwwroot/vendor/`, pinned by version with its licence file, and wire it into `source.js` (research R5)
+- [ ] T029 [US1] `src/Backstory.Ui/wwwroot/render/diff.js`: unified diff to DOM — context, addition, removal, hunk header — written against the diff the analysis already produces (research R6)
+- [ ] T030 [US1] `src/Backstory.Ui/wwwroot/render/git.js`: blame for the failing line, recent commits, and the uncommitted diff **rendered more prominently than the rest** (FR-018, FR-019). Section 7.3 says the diff is often the entire answer
+- [ ] T031 [US1] The primary action pinned to the viewport (FR-022). With no agent it is **Copy brief**, backed by `POST /api/brief` — Section 6.5's answer, and a genuinely useful action rather than a dead button
+- [ ] T032 [US1] A progress state between paste and analysis, and a newer paste superseding one in flight (FR-009, FR-010)
+- [ ] T033 [US1] `tests/Backstory.Tests/UiContractTests.cs`: `POST /api/analyze` returns a document that **validates against `analysis-output.schema.json`**, loaded from disk, exactly as the CLI's output does
+
+**Checkpoint**: the demo works end to end. This alone is a viable product.
+
+---
+
+## Phase 4: User Story 2 — Choose the project this error came from (Priority: P2)
+
+**Goal**: AC-1 — from a cold start to a focused paste area in under 45 seconds, no account, no
+hand-written config.
+
+- [ ] T034 [US2] `src/Backstory.Memory/CaseStore.cs`: `ListProjects()`, ordered by last use. Read-only; no new writes
+- [ ] T035 [US2] `src/Backstory.Ui/Handlers/ProjectsHandler.cs`: `GET /api/projects` and `POST /api/projects`, the latter running detection and returning FR-002's confirmation in structured form
+- [ ] T036 [US2] `src/Backstory.Ui/Handlers/BrowseHandler.cs`: `GET /api/browse` listing **directory names only** — no sizes, no contents, no file reads. A browser cannot hand a page an absolute path, which is why this exists at all
+- [ ] T037 [US2] Bound what `BrowseHandler` may report and make the bound a test, not a comment. It is the one endpoint that reaches outside the chosen project by design
+- [ ] T038 [P] [US2] `src/Backstory.Ui/wwwroot/chooser.js`: the folder chooser, and the one-line detection confirmation
+- [ ] T039 [US2] Reopen on the last used project with no prompt (FR-003), and switch projects in one action (FR-004)
+- [ ] T040 [US2] State plainly why a folder cannot be used, on the same screen, and allow another choice without restarting (FR-005)
+- [ ] T041 [P] [US2] `tests/Backstory.Tests/BrowseHandlerTests.cs`: lists directories, never file contents; refuses a traversal attempt; degrades on an unreadable directory rather than failing the request
+
+**Checkpoint**: a developer with no history reaches a paste area without touching a config file.
+
+---
+
+## Phase 5: User Story 3 — Check what was parsed against what I gave you (Priority: P3)
+
+**Goal**: Principle VII on screen. An analysis a developer cannot check is one they must trust.
+
+- [ ] T042 [US3] Render the raw captured text, collapsed by default, on the same page (FR-020)
+- [ ] T043 [US3] Collapse framework frames behind a disclosure; the developer's own frames are visible without interaction (FR-017)
+- [ ] T044 [US3] Render each unresolved frame with its stated reason (FR-021)
+- [ ] T045 [US3] Render every cap that fired **where the missing content would have been**, not in a footer — a notice nobody reads is a silent truncation with extra steps
+- [ ] T046 [US3] Render unavailable Git evidence with the reason the analysis gave, never an empty section
+- [ ] T047 [P] [US3] `tests/Backstory.Tests/RenderNoticeTests.cs`: every absence the document can carry has a rendering, so a new `CapKind` cannot appear on screen as nothing
+
+**Checkpoint**: every claim on the screen can be checked, and every absence explains itself.
+
+---
+
+## Phase 6: User Story 4 — See that nothing left my machine (Priority: P4)
+
+**Goal**: Principles III and VIII made visible, and the security work the browser makes necessary.
+
+- [ ] T048 [US4] The privacy indicator, visible at all times, reading Local only (FR-028)
+- [ ] T049 [US4] Render redacted values as visible masked chips naming the kind withheld, never a gap (FR-029), and state the count including when it is zero (FR-030)
+- [ ] T050 [US4] Strip terminal control sequences server-side, in the existing capture stage — test-runner output is full of ANSI codes and they are neither markup nor text (FR-027)
+- [ ] T051 [US4] `tests/Backstory.Tests/RenderSafetyTests.cs`: **`innerHTML` appears nowhere in `wwwroot/`.** A blunt grep-level assertion, and exactly the right instrument: the failure it prevents is someone reaching for the convenient thing
+- [ ] T052 [US4] `tests/Backstory.Tests/RenderSafetyTests.cs`: captured text containing a script tag, an event-handler attribute and a styled element renders as characters — asserted for pasted text, source, a commit message, an author name and a file path, because all five reach the screen
+- [ ] T053 [P] [US4] Assert no response, and no asset, references any origin but this one (FR-031)
+
+**Checkpoint**: captured text cannot act, and the developer can see what was withheld.
+
+---
+
+## Phase 7: User Story 5 — Come back to an error I saw earlier (Priority: P5)
+
+**Goal**: the Week 2 store, visible to a person for the first time.
+
+- [ ] T054 [US5] `src/Backstory.Memory/CaseStore.cs`: `ListRecentCases(projectRoot, limit)` and `FindCase(projectRoot, caseId)`, both scoped to the project — a case from another project is unreachable, for the same reason `FindPrior` is scoped
+- [ ] T055 [US5] `src/Backstory.Ui/Handlers/CasesHandler.cs`: `GET /api/cases` and `GET /api/cases/{id}`, the latter **re-analysing** the stored input against the project as it is now. A case from another project is a `404`, not a `403`
+- [ ] T056 [P] [US5] `src/Backstory.Ui/wwwroot/input.js`: the recent-cases list — error type, when, whether solved — and no list at all when there are none (FR-023, FR-025)
+- [ ] T057 [US5] Escape returns to the input screen (FR-036)
+- [ ] T058 [P] [US5] `tests/Backstory.Tests/CasesHandlerTests.cs`: a case from another project is not reachable; an absent case is a `404`; the list is absent rather than empty
+
+**Checkpoint**: a developer can return to yesterday's error.
+
+---
+
+## Phase 8: Polish, and the gates that decide whether Week 3 is done
+
+- [ ] T059 No modal dialog anywhere in the main flow (FR-035), and the analysis is one scrollable page (SC-013)
+- [ ] T060 [P] Handle the edge cases the spec lists: a paste that is not an error, a paste far larger than a trace, a source line thousands of characters long, non-Latin text, a narrow window
+- [ ] T061 [P] Accept a dragged text file as an alternative to a paste (FR-008)
+- [ ] T062 Measure cold start to a usable paste area against the 2-second budget (SC-011), and idle working set against 200 MB (SC-012)
+- [ ] T063 Measure paste to analysis on screen against the 2-second budget (SC-002). The headless analysis already meets it; this asserts the interface does not spend it
+- [ ] T064 [P] Verify no network request across a full session with a packet capture, loopback included (SC-010)
+- [ ] T065 [P] Verify no process survives closing the tab and the grace period (SC-016) — Principle IV, and the thing most likely to be quietly broken later
+- [ ] T066 Re-verify Native AOT publish end to end: serve mode, the demo, the brief, and the store through the native binary
+- [ ] T067 [P] Update `CLAUDE.md` for Week 3: the new project, the tightened and narrowed listener ban, the no-build-step front end, and `textContent` as a rule rather than a habit
+- [ ] T068 Run the full `quickstart.md` validation, all eleven scenarios, and record the result
+
+### The checkpoint
+
+- [ ] T069 **Answer the Week 3 question**: is the analysis view genuinely useful before any agent is connected? Not a test — a working day of real failures. Record the answer, the date, and what it was based on, in `quickstart.md`
+
+**Passing** means Week 4 begins. **Failing** means the analysis is what to fix, not the screen and
+not by adding an agent — the Build Spec puts the checkpoint here precisely because an agent makes a
+weak analysis harder to see rather than better.
+
+---
+
+## Dependencies
+
+```
+Phase 1 (setup)
+   └── Phase 2 (host + guard)          ← blocks everything; security surface
+          ├── Phase 3 US1  🎯 MVP      ← the demo; viable alone
+          │      └── Phase 5 US3       ← renders absences US1 leaves visible
+          │      └── Phase 6 US4       ← renders masking US1 displays
+          ├── Phase 4 US2              ← independent of US1 once the host exists
+          └── Phase 7 US5              ← needs US1's renderer to show a case
+                 └── Phase 8 (gates)
+```
+
+US2 and US1 are independent after Phase 2: a project can be chosen with no analysis on screen, and
+an analysis can be rendered for a project chosen by other means. US3, US4 and US5 all extend the
+page US1 builds.
+
+## Parallel opportunities
+
+- **Phase 1**: T006 alongside T003–T005.
+- **Phase 2**: T014, T015 and T018 in parallel once their subjects exist.
+- **Phase 3**: T021 and T022 immediately; the `render/*.js` modules are separate files and mostly
+  parallel once T023 exists, since all of them go through it.
+- **Phase 4**: T038 and T041 alongside the handlers.
+- **Phase 8**: T060, T061, T064, T065 and T067 are all independent.
+
+## Implementation strategy
+
+**MVP is Phase 1 → 2 → 3.** That is the demo, and the demo is the week. Everything after it makes
+the screen honest, navigable and safe to look at, but a developer could use Phase 3 alone and get
+the thing the product exists for.
+
+Do not start Phase 3 before Phase 2's guard is tested. The host reads a developer's source and
+answers on a port any page in their browser can address; that is not a property to add afterwards.
