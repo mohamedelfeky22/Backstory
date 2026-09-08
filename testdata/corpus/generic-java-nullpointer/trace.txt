@@ -1,0 +1,5 @@
+java.lang.NullPointerException: Cannot invoke "String.length()" because "username" is null
+    at com.example.auth.AuthManager.validateUser(AuthManager.java:65)
+    at com.example.auth.AuthManager.login(AuthManager.java:32)
+    at com.example.controllers.LoginController.handleLogin(LoginController.java:48)
+    at org.springframework.web.servlet.mvc.method.annotation.ServletInvocableHandlerMethod.invokeAndHandle(ServletInvocableHandlerMethod.java:117)

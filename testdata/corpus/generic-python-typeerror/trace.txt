@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "/usr/src/app/main.py", line 42, in <module>
+    main()
+  File "/usr/src/app/main.py", line 13, in main
+    process_data(data_payload)
+  File "/usr/src/app/services/data_processor.py", line 87, in process_data
+    result = 100 / calculate_factor(item)
+  File "/usr/src/app/services/data_processor.py", line 112, in calculate_factor
+    return item.get('weight', 0) - offset
+TypeError: unsupported operand type(s) for -: 'int' and 'NoneType'

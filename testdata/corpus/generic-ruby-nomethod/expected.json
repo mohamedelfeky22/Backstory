@@ -1,0 +1,15 @@
+{
+  "source": "Real Ruby NoMethodError from a Rails application, supplied by the repository owner 2026-09-08",
+  "confirmedBy": "human",
+  "kind": "generic",
+  "errorType": "NoMethodError",
+  "topUserFrame": {
+    "path": "app/models/order.rb",
+    "line": 45,
+    "symbol": "order.rb"
+  },
+  "unresolvedReasonCounts": {
+    "not_in_project": 1
+  },
+  "notes": "Ruby writes \"path:line:in `method'\", so the line number is followed by a second colon rather than by whitespace or a bracket. The fallback stops at the digits and is unbothered. The actionpack frame lives under /usr/local/bundle/gems/ and is correctly not_in_project: a developer cannot fix a gem, and putting one at the top of a suspect list would waste the attention the list exists to direct."
+}

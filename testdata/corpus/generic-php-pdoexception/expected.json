@@ -1,0 +1,12 @@
+{
+  "source": "Real PHP fatal error from a PDO failure, supplied by the repository owner 2026-09-08",
+  "confirmedBy": "human",
+  "kind": "generic",
+  "errorType": "PDOException",
+  "topUserFrame": {
+    "path": "src/Database/Connection.php",
+    "line": 42,
+    "symbol": "Connection.php"
+  },
+  "notes": "PHP writes both supported forms in a single trace: 'Connection.php:42' in the message line and 'Connection.php(42)' in numbered stack entry #0. The same location therefore appears twice, and the two are collapsed into one frame - build and runtime output repeat locations constantly, and a suspect list that reported each repetition would bury the answer it exists to surface. The trailing 'thrown in ... on line 42' is correctly ignored, because the line number follows a keyword rather than a colon or bracket. All three project files resolve."
+}

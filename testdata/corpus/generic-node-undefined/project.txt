@@ -1,0 +1,5 @@
+# Container paths (/app/...) remapped onto a local checkout.
+package.json
+src/services/UserService.js
+src/controllers/UserController.js
+src/index.js

@@ -1,0 +1,4 @@
+NoMethodError: undefined method `status' for nil:NilClass
+  /app/app/models/order.rb:45:in `process_payment'
+  /app/app/controllers/orders_controller.rb:22:in `create'
+  /usr/local/bundle/gems/actionpack-7.0.4/lib/action_controller/metal/basic_implicit_render.rb:6:in `send_action'

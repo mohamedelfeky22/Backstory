@@ -1,0 +1,7 @@
+# PHP writes both forms in one trace: "path:42" in the message line and "path(42)"
+# in the numbered stack entries. Connection.php appears in both and must collapse
+# to a single frame rather than being reported twice.
+composer.json
+src/Database/Connection.php
+src/Repositories/UserRepository.php
+public/index.php

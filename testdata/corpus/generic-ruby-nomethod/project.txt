@@ -1,0 +1,5 @@
+# Ruby writes path:line:in `method'. The actionpack frame lives in the bundled gem
+# directory and must not resolve into the project.
+Gemfile
+app/models/order.rb
+app/controllers/orders_controller.rb

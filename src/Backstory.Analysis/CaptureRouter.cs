@@ -39,14 +39,29 @@ public static class CaptureRouter
         // accuracy and never correctness only holds if every kind that might carry
         // those frames is offered to the parser that understands them.
         var reference = DotNetStackTraceParser.Parse(captured.Cleaned);
-        if (reference.Frames.Count > 0)
+        if (reference.Frames.Any(f => f.FileRef is not null))
         {
             return reference;
         }
 
-        // A test or build failure from another ecosystem - pytest, jest, a linter.
-        // Keep whatever error header was recognised and let the fallback find the
-        // locations.
-        return new ParseOutcome(reference.Error, PathLineExtractor.Extract(captured.Cleaned), false);
+        // The reference parser found no locations, so try the fallback.
+        //
+        // Frames alone are not enough to prefer the reference parse. A Java trace
+        // classifies as an exception - "java.lang.NullPointerException:" is
+        // indistinguishable from a .NET type name - and its frames parse cleanly right
+        // up to the location, which sits inside the brackets as "(AuthManager.java:65)"
+        // rather than after them. The reference parser then returns four frames that
+        // can never resolve, and preferring it on frame count alone would have thrown
+        // away the only reading that works.
+        var fallback = PathLineExtractor.Extract(captured.Cleaned);
+        if (fallback.Count > 0)
+        {
+            return new ParseOutcome(reference.Error, fallback, false);
+        }
+
+        // Neither found a location. Keep the reference frames: a release build without
+        // debug symbols legitimately has frames and no locations at all, and reporting
+        // them as no_file_info is more useful than reporting nothing.
+        return reference;
     }
 }

@@ -23,7 +23,16 @@ public static partial class PathLineExtractor
     /// code. An optional drive prefix is allowed so Windows absolute paths survive;
     /// the colon inside "C:\" would otherwise terminate the path.
     /// </summary>
-    [GeneratedRegex("""((?:[A-Za-z]:[\\/])?[^\s:*?"<>|,;]+\.[A-Za-z][A-Za-z0-9]{0,4})[:(]\s*(\d+)""")]
+    /// <remarks>
+    /// Brackets are excluded from the path itself. They used to be allowed, which was
+    /// invisible until a Java frame arrived: in
+    /// "at com.example.auth.AuthManager.validateUser(AuthManager.java:65)" the path
+    /// ran backwards through the opening bracket and captured
+    /// "com.example.auth.AuthManager.validateUser(AuthManager.java", which matches
+    /// nothing. Excluding brackets stops the path at "AuthManager.java", which is all
+    /// a JVM trace gives and all the index needs.
+    /// </remarks>
+    [GeneratedRegex("""((?:[A-Za-z]:[\\/])?[^\s:*?"<>|,;()]+\.[A-Za-z][A-Za-z0-9]{0,4})[:(]\s*(\d+)""")]
     private static partial Regex PathLine();
 
     /// <summary>

@@ -1,0 +1,4 @@
+TypeError: Cannot read properties of undefined (reading 'id')
+    at UserService.getUserData (/app/src/services/UserService.js:45:32)
+    at UserController.fetchUser (/app/src/controllers/UserController.js:22:45)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)

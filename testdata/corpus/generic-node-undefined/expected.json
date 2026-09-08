@@ -1,0 +1,12 @@
+{
+  "source": "Real Node V8 stack trace from a containerised service, supplied by the repository owner 2026-09-08",
+  "confirmedBy": "human",
+  "kind": "generic",
+  "errorType": "TypeError",
+  "topUserFrame": {
+    "path": "src/services/UserService.js",
+    "line": 45,
+    "symbol": "UserService.js"
+  },
+  "notes": "V8 writes 'at Fn (/path/file.js:line:col)'. Node orders frames innermost-first, so the top frame is the failure site - the opposite of the Python sample beside it, which is why both are worth keeping. The runtime frame 'node:internal/process/task_queues:95:5' is never extracted at all: it has no file extension, so it cannot be mistaken for a path and does not even reach the resolver."
+}

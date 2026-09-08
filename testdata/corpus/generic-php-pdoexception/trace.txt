@@ -1,0 +1,7 @@
+Fatal error: Uncaught PDOException: SQLSTATE[HY000]: General error: 1 no such table: users in /var/www/html/src/Database/Connection.php:42
+Stack trace:
+#0 /var/www/html/src/Database/Connection.php(42): PDO->query('SELECT * FROM u...')
+#1 /var/www/html/src/Repositories/UserRepository.php(18): App\Database\Connection->fetchAll('SELECT * FROM u...')
+#2 /var/www/html/public/index.php(12): App\Repositories\UserRepository->getAll()
+#3 {main}
+  thrown in /var/www/html/src/Database/Connection.php on line 42

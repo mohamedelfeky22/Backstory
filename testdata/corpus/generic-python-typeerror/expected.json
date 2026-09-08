@@ -1,0 +1,12 @@
+{
+  "source": "Real CPython traceback from a containerised service, supplied by the repository owner 2026-09-08",
+  "confirmedBy": "human",
+  "kind": "generic",
+  "errorType": "TypeError",
+  "topUserFrame": {
+    "path": "main.py",
+    "line": 42,
+    "symbol": "main.py"
+  },
+  "notes": "Four frames, all four resolving, with container paths (/usr/src/app/...) remapped onto a local checkout. KNOWN LIMITATION, recorded rather than wished away: Python orders tracebacks outermost-first, the opposite of .NET and Node, so the top resolved frame is the entry point at main.py:42 and not the failure site at data_processor.py:112. SC-004 asks only that references resolve, which they do, but a developer reading the suspect list will see the wrong end of the stack first. Fixing it means ordering frames per-ecosystem, which is a decision rather than a tidy-up, so it is written down here where the next reader will meet it."
+}

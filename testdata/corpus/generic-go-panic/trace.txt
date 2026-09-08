@@ -1,0 +1,9 @@
+panic: runtime error: index out of range [3] with length 2
+
+goroutine 1 [running]:
+github.com/example/api/handlers.ProcessItems(0xc0000a6000, 0x2, 0x2)
+        /app/cmd/api/handlers/items.go:34 +0x1a6
+github.com/example/api/handlers.GetItemsHandler(0x10a2b00, 0xc000094000, 0xc0000b2000)
+        /app/cmd/api/handlers/items.go:18 +0x85
+net/http.HandlerFunc.ServeHTTP(0x104ab48, 0x10a2b00, 0xc000094000, 0xc0000b2000)
+        /usr/local/go/src/net/http/server.go:2109 +0x2f

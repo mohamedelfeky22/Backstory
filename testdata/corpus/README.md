@@ -80,49 +80,62 @@ than a crash or an empty result, and a corpus with no negative cases cannot test
 
 ## Current contents
 
-Sixteen admissible samples against the thirty SC-003 requires.
+Twenty-two admissible samples against the thirty SC-003 requires. Seven ecosystems.
+
+### Reference language (C# / .NET) — 13
+
+| Sample | What it exercises |
+|---|---|
+| `dotnet-sync-nullref` | Plain synchronous throw, full location info |
+| `dotnet-async-await` | Async method (.NET 10 unwinds the state machine) |
+| `dotnet-lambda-closure` | `<>c__DisplayClass` closure frame |
+| `dotnet-local-function` | `g__inner|N_M` local function frame |
+| `dotnet-inner-exception` | `--->` inner-exception chain |
+| `framework-only` | Nothing should resolve (SC-008 negative case) |
+| `dotnet-ef-concurrency` | Deep framework stack; `lambda_method15` dispatch stub |
+| `dotnet-linq-lambda-nullref` | Throw site inside a closure; one file at two lines |
+| `dotnet-container-posix-paths` | POSIX container paths remapped onto a Windows checkout |
+| `dotnet-ambiguous-controller` | **Genuine tie** — the resolver must refuse to choose |
+| `dotnet-release-no-symbols` | Release build; namespace is not ownership |
+| `dotnet-ci-github-actions` | CI runner paths; error code in the header |
+| `dotnet-xunit-assert-failure` | Test-runner output; xUnit's own paths must not resolve |
+
+### Generic fallback — 9, across six ecosystems
 
 | Sample | Language | What it exercises |
 |---|---|---|
-| `dotnet-sync-nullref` | C# | Plain synchronous throw, full location info |
-| `dotnet-async-await` | C# | Async method (.NET 10 unwinds the state machine) |
-| `dotnet-lambda-closure` | C# | `<>c__DisplayClass` closure frame |
-| `dotnet-local-function` | C# | `g__inner|N_M` local function frame |
-| `dotnet-inner-exception` | C# | `--->` inner-exception chain |
-| `framework-only` | C# | Nothing should resolve (SC-008 negative case) |
-| `dotnet-ef-concurrency` | C# | Deep framework stack: 10 frames, 3 the developer's, plus a `lambda_method15` dispatch stub |
-| `dotnet-linq-lambda-nullref` | C# | Throw site inside a closure; same file resolved at two lines |
-| `dotnet-container-posix-paths` | C# | POSIX container paths (`/app/...`) remapped onto a Windows checkout |
-| `dotnet-ambiguous-controller` | C# | **Genuine tie.** Two projects own `Controllers/HomeController.cs`; the resolver must refuse to choose |
-| `dotnet-release-no-symbols` | C# | **Release build.** No frame carries a path; namespace must not be mistaken for ownership |
-| `dotnet-ci-github-actions` | C# | **CI runner paths** (`/home/runner/work/<repo>/<repo>/...`) and an error code in the header |
-| `dotnet-xunit-assert-failure` | C# | **Test-runner output.** Classifies as `test`; xUnit's own frames carry real paths that must not resolve |
 | `generic-python-keyerror` | Python | `File "path", line N` quoted form |
+| `generic-python-typeerror` | Python | Four frames, all resolving; outermost-first ordering |
 | `generic-python-syntaxerror` | Python | Relative path, interpreter-internal frames |
-| `generic-node-typeerror` | Node | `path:line:col`, `node:internal/*` frames |
+| `generic-node-typeerror` | Node | `path:line:col` |
+| `generic-node-undefined` | Node | V8 `at Fn (path:line:col)`; `node:internal/*` never extracted |
+| `generic-java-nullpointer` | Java | **Bare filename, no path.** Classifies as `exception`, falls back to generic |
+| `generic-go-panic` | Go | **Location on its own line** with a `+0x` offset |
+| `generic-ruby-nomethod` | Ruby | ``path:line:in `method'`` — a second colon after the number |
+| `generic-php-pdoexception` | PHP | Both `path:42` and `path(42)` in one trace; duplicates collapse |
 
-Every one came from a program that genuinely crashed; none was hand-written. The seven
-`dotnet-*` samples beyond the first six were supplied from real repositories
-(HealthRecordApp, Movies, DbUpDemo, UnitTesting-Example).
+Every one came from a program that genuinely crashed; none was hand-written.
 
-Four of them found defects on arrival, which is the whole argument for the admissibility
-rule. Between them they exposed frames being dropped for want of a namespace, an error
-code in a header defeating classification, .NET test output never reaching the .NET
-parser, and the corpus harness carrying its own copy of the routing it was supposed to
-be testing. No synthetic trace had found any of these, because a trace you write by hand
-is a trace shaped by what you already believe.
+Six samples have found defects on arrival, which is the entire argument for the
+admissibility rule. Between them they exposed frames dropped for want of a namespace,
+an error code in a header defeating classification, .NET test output never reaching the
+.NET parser, a path running backwards through an opening bracket, a routing rule that
+preferred frame count over usable locations, and the corpus harness carrying its own
+copy of the routing it was meant to be testing. No hand-written trace found any of
+them, because a trace you write is shaped by what you already believe.
 
-**Still needed: 14 more.** The shapes most worth capturing next:
+**Still needed: 8 more.** The shapes most worth capturing next:
 
-- **Top-level statements** (`Program.<Main>$(String[] args)`), the .NET 6+ default, whose
-  mangled entry point the demangler has never seen.
+- **Top-level statements** (`Program.<Main>$(String[] args)`), the .NET 6+ default,
+  whose mangled entry point the demangler has never seen.
 - **A .NET Framework 4.8 trace**, where async frames still print as
-  `<M>d__N.MoveNext()`. Modern .NET unwinds them, so that demangling path is currently
-  exercised only by unit tests.
+  `<M>d__N.MoveNext()`. Modern .NET unwinds them, so that path is unit-tested only.
 - **A trace carrying a secret** — a connection string in an exception message — so
   redaction is proven end to end on real output rather than in isolation.
-- **A three-deep inner-exception chain**, since every sample so far stops at two.
+- **A three-deep inner-exception chain**; every sample so far stops at two.
 - **A file that moved after the crash**, producing `file_unreadable` from real use.
+- **An ambiguous bare filename in a JVM trace**, where there is no path at all to
+  disambiguate with. That is the worst case for filename matching and nothing covers it.
 
 ## Naming
 

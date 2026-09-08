@@ -1,0 +1,15 @@
+{
+  "source": "Real JVM NullPointerException from a Spring application, supplied by the repository owner 2026-09-08",
+  "confirmedBy": "human",
+  "kind": "exception",
+  "errorType": "java.lang.NullPointerException",
+  "topUserFrame": {
+    "path": "src/main/java/com/example/auth/AuthManager.java",
+    "line": 65,
+    "symbol": "AuthManager.java"
+  },
+  "unresolvedReasonCounts": {
+    "not_in_project": 1
+  },
+  "notes": "The sample that justified the routing rule, and the only non-.NET trace that classifies as an exception: 'java.lang.NullPointerException:' is indistinguishable from a .NET type name, so it goes to the reference parser first. That parser reads the frames cleanly and finds no locations, because a JVM puts them inside the brackets as '(AuthManager.java:65)' rather than after them. Preferring the reference parse on frame count alone would have discarded the only reading that works; preferring whichever parser found locations keeps it. A JVM trace also gives the bare filename and no path at all, so resolution here rests entirely on filename matching - which is exactly why an ambiguous filename would have to be refused. Spring's ServletInvocableHandlerMethod.java is correctly reported not_in_project."
+}

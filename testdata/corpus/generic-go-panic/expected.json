@@ -1,0 +1,15 @@
+{
+  "source": "Real Go panic with goroutine stack, supplied by the repository owner 2026-09-08",
+  "confirmedBy": "human",
+  "kind": "generic",
+  "errorType": "panic",
+  "topUserFrame": {
+    "path": "cmd/api/handlers/items.go",
+    "line": 34,
+    "symbol": "items.go"
+  },
+  "unresolvedReasonCounts": {
+    "not_in_project": 1
+  },
+  "notes": "The most unusual layout in the corpus: Go puts the function on one line and its location on the next, indented, with a program-counter offset after the line number ('items.go:34 +0x1a6'). Nothing needed to change to read it, which is the useful finding - the fallback matches on the shape of a path followed by a line number, so it does not care that the two halves of a frame sit on different lines. The package line 'github.com/example/api/handlers.ProcessItems(...)' is correctly not mistaken for a path despite containing dots and a slash, and the standard library frame under /usr/local/go/src/ is reported not_in_project."
+}

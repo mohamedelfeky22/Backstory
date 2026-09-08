@@ -1,0 +1,8 @@
+# A JVM trace gives only the bare filename, never a path, so resolution here rests
+# entirely on filename matching against the index.
+# ServletInvocableHandlerMethod.java is Spring's own and is absent by design: it
+# must be reported not_in_project rather than resolved.
+pom.xml
+src/main/java/com/example/auth/AuthManager.java
+src/main/java/com/example/controllers/LoginController.java
+src/main/java/com/example/Application.java

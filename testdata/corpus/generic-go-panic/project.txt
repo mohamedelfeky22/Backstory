@@ -1,0 +1,6 @@
+# Locations sit on their own indented line beneath each function, with a +0x offset
+# after the line number. /usr/local/go/src/... is the Go standard library and must
+# not resolve.
+go.mod
+cmd/api/handlers/items.go
+cmd/api/main.go
