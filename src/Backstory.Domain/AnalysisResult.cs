@@ -51,6 +51,29 @@ public sealed record AnalysisResult
     [JsonPropertyName("suspects")]
     public IReadOnlyList<Suspect> Suspects { get; init; } = [];
 
+    /// <summary>An earlier occurrence of this error in this project, if the store knows one.</summary>
+    [JsonPropertyName("prior_occurrence")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PriorOccurrence? PriorOccurrence { get; init; }
+
+    /// <summary>The signature this error was recorded under.</summary>
+    [JsonPropertyName("signature")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ErrorSignature? Signature { get; init; }
+
+    /// <summary>
+    /// Why case memory could not be used, when it could not be.
+    /// </summary>
+    /// <remarks>
+    /// Its own field rather than a CapNotice: a notice means a cap fired and content
+    /// was withheld, which is a different fact from a database being unreachable.
+    /// Reusing the type would have made "we truncated your evidence" and "we could not
+    /// remember this" indistinguishable to anything reading the document.
+    /// </remarks>
+    [JsonPropertyName("memory_unavailable")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? MemoryUnavailable { get; init; }
+
     [JsonPropertyName("redaction")]
     public required RedactionReport Redaction { get; init; }
 

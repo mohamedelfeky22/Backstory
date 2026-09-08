@@ -1,0 +1,106 @@
+using Microsoft.Data.Sqlite;
+
+namespace Backstory.Memory;
+
+/// <summary>Creates the case-store schema.</summary>
+/// <remarks>
+/// Build Spec Section 10 as written, including the columns Week 2 does not populate.
+/// Creating the table Week 4 needs costs almost nothing now and avoids a migration
+/// against a store that will by then hold a developer's own history.
+/// <para>
+/// Section 10 requires the file be inspectable with any SQLite client, so the schema
+/// stays plain: no triggers, no views, no extensions.
+/// </para>
+/// </remarks>
+internal static class StoreSchema
+{
+    internal const int Version = 1;
+
+    private const string Ddl = """
+        CREATE TABLE IF NOT EXISTS projects (
+            id                 INTEGER PRIMARY KEY,
+            root_path          TEXT NOT NULL UNIQUE,
+            name               TEXT,
+            detected_language  TEXT,
+            build_system       TEXT,
+            git_remote         TEXT,
+            agent_profile_json TEXT,
+            created_at         TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS cases (
+            id            INTEGER PRIMARY KEY,
+            project_id    INTEGER NOT NULL REFERENCES projects(id),
+            kind          TEXT NOT NULL,
+            signature     TEXT NOT NULL,
+            error_type    TEXT,
+            error_message TEXT,
+            raw_input     TEXT,
+            status        TEXT NOT NULL,
+            created_at    TEXT NOT NULL,
+            solved_at     TEXT
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_cases_project_signature
+            ON cases(project_id, signature);
+
+        CREATE TABLE IF NOT EXISTS frames (
+            id            INTEGER PRIMARY KEY,
+            case_id       INTEGER NOT NULL REFERENCES cases(id),
+            ordinal       INTEGER NOT NULL,
+            raw           TEXT NOT NULL,
+            symbol        TEXT,
+            file          TEXT,
+            line          INTEGER,
+            is_user_code  INTEGER NOT NULL,
+            resolved_path TEXT
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_frames_case ON frames(case_id);
+
+        CREATE TABLE IF NOT EXISTS evidence (
+            id           INTEGER PRIMARY KEY,
+            case_id      INTEGER NOT NULL REFERENCES cases(id),
+            kind         TEXT NOT NULL,
+            payload_json TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_evidence_case ON evidence(case_id);
+
+        CREATE TABLE IF NOT EXISTS runs (
+            id               INTEGER PRIMARY KEY,
+            case_id          INTEGER NOT NULL REFERENCES cases(id),
+            agent_label      TEXT,
+            brief_text       TEXT NOT NULL,
+            token_estimate   INTEGER NOT NULL,
+            redaction_count  INTEGER NOT NULL,
+            started_at       TEXT NOT NULL,
+            ended_at         TEXT,
+            exit_code        INTEGER,
+            output_text      TEXT,
+            diff_text        TEXT,
+            explanation_text TEXT
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_runs_case ON runs(case_id);
+
+        CREATE TABLE IF NOT EXISTS schema_meta (
+            key   TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+        );
+        """;
+
+    internal static void Apply(SqliteConnection connection)
+    {
+        using (var command = connection.CreateCommand())
+        {
+            command.CommandText = Ddl;
+            command.ExecuteNonQuery();
+        }
+
+        using var version = connection.CreateCommand();
+        version.CommandText = "INSERT OR IGNORE INTO schema_meta(key, value) VALUES ('version', $v);";
+        version.Parameters.AddWithValue("$v", Version.ToString());
+        version.ExecuteNonQuery();
+    }
+}

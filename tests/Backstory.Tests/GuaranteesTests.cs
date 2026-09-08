@@ -51,6 +51,17 @@ public sealed class GuaranteesTests : IDisposable
         // itself; Git has its own suite, and leaving it out keeps the temp fixture
         // from needing to be a repository.
         IncludeGit = false,
+
+        // Case memory is deliberately stateful: Section 9's whole value is that the
+        // second occurrence of an error differs from the first. Demanding
+        // byte-identical output across two runs that mutate a shared store would make
+        // case memory impossible rather than making the product more deterministic.
+        // FR-035 promises identical output for identical INPUTS, and the store is one
+        // of them. Its behaviour is specified by CaseStoreTests instead.
+        //
+        // Disabling it here also keeps the suite out of the developer's real store,
+        // which these tests were quietly writing to until this was noticed.
+        IncludeMemory = false,
     };
 
     /// <summary>

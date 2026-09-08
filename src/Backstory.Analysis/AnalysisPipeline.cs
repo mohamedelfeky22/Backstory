@@ -1,5 +1,6 @@
 using Backstory.Domain;
 using Backstory.Git;
+using Backstory.Memory;
 using Backstory.Ranking;
 using Backstory.Parsing;
 using Backstory.Parsing.Capture;
@@ -44,16 +45,23 @@ public static class AnalysisPipeline
 
         var gitEvidence = GatherGitEvidence(redactor, project.Root, frames, options);
 
+        // Memory is consulted before ranking, because "this error was solved here
+        // before" is one of the two very-high signals and cannot fire retroactively.
+        var signature = SignatureCalculator.Compute(parsed.Error, captured.Kind);
+        var (prior, memoryUnavailable) = ConsultMemory(redactor, project, captured, parsed, signature, options);
+
         var suspects = SuspectRanker.Rank(frames, gitEvidence, new RankingContext
         {
             Now = options.Now,
             DependencyLastChangedAt = options.IncludeGit
                 ? DependencyManifest.LastChangedAt(project.Root, project.BuildSystem, options.Now - options.RecencyWindow)
                 : null,
+            PriorOccurrence = prior,
         });
 
         var notices = new List<CapNotice>(captured.CapsApplied);
         notices.AddRange(sourceNotices);
+
         if (parsed.Truncated)
         {
             notices.Add(new CapNotice
@@ -74,10 +82,66 @@ public static class AnalysisPipeline
             Windows = windows,
             GitEvidence = gitEvidence,
             Suspects = suspects,
+            PriorOccurrence = prior,
+            Signature = signature,
+            MemoryUnavailable = memoryUnavailable,
             Notices = notices,
             ResolvedCount = CountResolved(frames),
             Redaction = redactor.Report(),
         };
+    }
+
+    /// <summary>
+    /// Looks up a prior occurrence and records this one.
+    /// </summary>
+    /// <remarks>
+    /// Every failure here degrades. A developer runs this while something is already
+    /// broken, and a locked or missing database is not a reason to withhold the
+    /// analysis they came for - it costs case memory and nothing else, and the notice
+    /// says so rather than leaving them to wonder.
+    /// </remarks>
+    private static (PriorOccurrence? Prior, string? Unavailable) ConsultMemory(
+        Redactor redactor,
+        ProjectInfo project,
+        CapturedOutput captured,
+        ParseOutcome parsed,
+        ErrorSignature signature,
+        AnalysisOptions options)
+    {
+        if (!options.IncludeMemory)
+        {
+            return (null, null);
+        }
+
+        using var store = new CaseStore(options.StorePath ?? CaseStore.DefaultPath());
+
+        if (!store.IsAvailable)
+        {
+            return (null, store.Unavailable);
+        }
+
+        // Look up BEFORE recording, or every error would find itself.
+        var prior = store.FindPrior(project.Root, signature);
+
+        store.Record(new CaseRecord
+        {
+            ProjectRoot = project.Root,
+            Signature = signature,
+            Kind = captured.Kind,
+            ErrorType = parsed.Error?.Type,
+
+            // Redacted BEFORE it reaches the database. The store persists to disk and
+            // outlives the run, so an unmasked secret written here would sit in a
+            // developer's home directory indefinitely - a longer-lived exposure than
+            // anything printed to a terminal.
+            ErrorMessage = parsed.Error is null ? null : redactor.Text(parsed.Error.Message),
+            RawInput = redactor.Text(captured.Raw),
+            DetectedLanguage = project.DetectedLanguage?.ToString(),
+            BuildSystem = project.BuildSystem?.ToString(),
+            At = options.Now,
+        });
+
+        return (prior, null);
     }
 
     /// <summary>

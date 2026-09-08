@@ -91,6 +91,7 @@ public sealed class PerformanceTests(ITestOutputHelper output) : IDisposable
                 """,
             Context = 10,
             Now = TestClock,
+            IncludeMemory = false,
         };
 
         // One untimed run so the cost of first-use initialisation is not charged to

@@ -75,7 +75,13 @@ internal static class Program
                 IncludeGit = !options.NoGit,
                 RecencyWindow = options.RecencyWindow,
                 DenyList = ReadDenyList(options.DenyListPath),
+                IncludeMemory = !options.NoMemory,
             });
+
+            if (options.MarkSolved)
+            {
+                return MarkSolved(result, now);
+            }
 
             if (options.Brief)
             {
@@ -115,6 +121,7 @@ internal static class Program
             Result = result,
             Now = now,
             Budget = options.Budget,
+            PriorOccurrence = result.PriorOccurrence,
         });
 
         Console.Out.Write(brief.Markdown);
@@ -141,6 +148,40 @@ internal static class Program
                 $"backstory: the brief is about {brief.EstimatedTokens} tokens, over the {brief.Budget} budget, "
                 + "and could not be reduced further.");
         }
+    }
+
+    /// <summary>
+    /// Marks every case with this signature in this project as solved.
+    /// </summary>
+    /// <remarks>
+    /// Week 2 has no agent, so a case cannot become solved by anything the product
+    /// observes. This is the manual edge that closes the loop, and it is what makes
+    /// the solved_before_in_project signal reachable and testable now rather than
+    /// waiting for Week 4 to supply a diff and an explanation.
+    /// </remarks>
+    private static int MarkSolved(Domain.AnalysisResult result, DateTimeOffset now)
+    {
+        if (result.Signature is not { } signature)
+        {
+            Console.Error.WriteLine("backstory: nothing to mark solved - no error was recognised.");
+            return ExitNoSuspects;
+        }
+
+        using var store = new Memory.CaseStore(Memory.CaseStore.DefaultPath());
+
+        if (!store.IsAvailable)
+        {
+            Console.Error.WriteLine($"backstory: case memory unavailable: {store.Unavailable}");
+            return ExitUsage;
+        }
+
+        var updated = store.MarkSolved(result.Project.Root, signature, now);
+
+        Console.Out.WriteLine(updated == 0
+            ? "No matching case to mark solved."
+            : $"Marked {updated} case(s) solved.");
+
+        return ExitResolved;
     }
 
     /// <summary>Reads the user's extra redaction entries, if any.</summary>
@@ -186,6 +227,8 @@ internal static class Program
         Console.Error.WriteLine("  --since <7d|48h>   how far back to look for commits (default 7d)");
         Console.Error.WriteLine("  --no-git           skip git evidence entirely");
         Console.Error.WriteLine("  --deny-list <path> extra literals and patterns to redact (additive only)");
+        Console.Error.WriteLine("  --no-memory        skip the case store entirely");
+        Console.Error.WriteLine("  --mark-solved      mark the matching case solved and exit");
         Console.Error.WriteLine("  --context <n>      source lines either side of the failing line (default: 10)");
         Console.Error.WriteLine("  --version          print version and exit");
         Console.Error.WriteLine();

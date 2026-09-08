@@ -61,6 +61,7 @@ public sealed class JsonContractTests : IDisposable
             Input = input,
             Context = 2,
             Now = TestClock,
+            IncludeMemory = false,
         });
 
         var json = JsonSerializer.Serialize(result, AnalysisJsonContext.Default.AnalysisResult);

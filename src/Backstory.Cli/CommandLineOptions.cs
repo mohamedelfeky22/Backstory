@@ -40,6 +40,12 @@ internal sealed record CommandLineOptions
     /// <summary>Extra literals and patterns to redact. Additive only.</summary>
     internal string? DenyListPath { get; init; }
 
+    /// <summary>Skip the case store entirely: neither read nor written.</summary>
+    internal bool NoMemory { get; init; }
+
+    /// <summary>Mark the matching case solved and exit.</summary>
+    internal bool MarkSolved { get; init; }
+
     internal string? Error { get; init; }
 
     internal static CommandLineOptions Parse(string[] args)
@@ -106,6 +112,14 @@ internal sealed record CommandLineOptions
                     }
 
                     options = options with { DenyListPath = args[i] };
+                    break;
+
+                case "--no-memory":
+                    options = options with { NoMemory = true };
+                    break;
+
+                case "--mark-solved":
+                    options = options with { MarkSolved = true };
                     break;
 
                 case "--no-git":

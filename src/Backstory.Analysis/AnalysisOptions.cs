@@ -40,4 +40,12 @@ public sealed record AnalysisOptions
 
     /// <summary>Extra literals and patterns to redact. Additive only (FR-034).</summary>
     public IReadOnlyList<string> DenyList { get; init; } = [];
+
+    /// <summary>Whether to consult and record in the case store.</summary>
+    public bool IncludeMemory { get; init; } = true;
+
+    /// <summary>
+    /// Where the case store lives. Null uses the default, one file per user.
+    /// </summary>
+    public string? StorePath { get; init; }
 }

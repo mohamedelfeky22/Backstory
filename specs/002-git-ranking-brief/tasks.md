@@ -185,24 +185,24 @@ scenario 9).
 
 ### Tests for User Story 4 ⚠️
 
-- [ ] T059 [P] [US4] Test signature equality: two errors differing only in a number, GUID, path or timestamp hash the same (SC-009), in `tests/Backstory.Tests/SignatureTests.cs`
-- [ ] T060 [P] [US4] Test signature difference: genuinely different errors do not collide — **over-normalising is the worse failure, because it recalls a resolution that has nothing to do with the problem** — in `tests/Backstory.Tests/SignatureTests.cs`
-- [ ] T061 [P] [US4] Test the store round-trips a case and finds it by signature, in `tests/Backstory.Tests/CaseStoreTests.cs`
-- [ ] T062 [P] [US4] Test project scoping: a signature recorded for one project does not surface in another (FR-019), in `tests/Backstory.Tests/CaseStoreTests.cs`
-- [ ] T063 [P] [US4] Test a locked or corrupt store degrades to analysis-without-memory rather than failing (FR-020), in `tests/Backstory.Tests/CaseStoreTests.cs`
-- [ ] T064 [P] [US4] Test the store file is left closed and unlocked after a run — **connection pooling holds the handle past dispose, which the AOT spike caught** — in `tests/Backstory.Tests/CaseStoreTests.cs`
+- [X] T059 [P] [US4] Test signature equality: two errors differing only in a number, GUID, path or timestamp hash the same (SC-009), in `tests/Backstory.Tests/SignatureTests.cs`
+- [X] T060 [P] [US4] Test signature difference: genuinely different errors do not collide — **over-normalising is the worse failure, because it recalls a resolution that has nothing to do with the problem** — in `tests/Backstory.Tests/SignatureTests.cs`
+- [X] T061 [P] [US4] Test the store round-trips a case and finds it by signature, in `tests/Backstory.Tests/CaseStoreTests.cs`
+- [X] T062 [P] [US4] Test project scoping: a signature recorded for one project does not surface in another (FR-019), in `tests/Backstory.Tests/CaseStoreTests.cs`
+- [X] T063 [P] [US4] Test a locked or corrupt store degrades to analysis-without-memory rather than failing (FR-020), in `tests/Backstory.Tests/CaseStoreTests.cs`
+- [X] T064 [P] [US4] Test the store file is left closed and unlocked after a run — **connection pooling holds the handle past dispose, which the AOT spike caught** — in `tests/Backstory.Tests/CaseStoreTests.cs`
 
 ### Implementation for User Story 4
 
-- [ ] T065 [P] [US4] Compute the error signature by normalising digits, GUIDs, hex, quoted literals, paths and timestamps, retaining the normalised text so a recall claim can be checked, in `src/Backstory.Memory/SignatureCalculator.cs`
-- [ ] T066 [US4] Create and migrate the schema from `contracts/store-schema.sql`, in `src/Backstory.Memory/StoreSchema.cs`
-- [ ] T067 [US4] Open the store with pooling disabled and a busy timeout, closing deterministically, in `src/Backstory.Memory/CaseStore.cs`
-- [ ] T068 [US4] Record projects, cases, frames and evidence, redacted before storage, in `src/Backstory.Memory/CaseStore.cs`
-- [ ] T069 [US4] Look up a prior occurrence scoped to the project, in `src/Backstory.Memory/CaseStore.cs`
-- [ ] T070 [US4] Add the `solved_before_in_project` signal now that memory can answer it, in `src/Backstory.Ranking/SignalEvaluator.cs`
-- [ ] T071 [US4] Include the prior occurrence in the brief (FR-033), in `src/Backstory.Brief/BriefComposer.cs`
-- [ ] T072 [US4] Add `--no-memory` and `--mark-solved` to the command surface, in `src/Backstory.Cli/CommandLineOptions.cs`
-- [ ] T073 [US4] Render the "seen before" banner in the text output per Build Spec 9, in `src/Backstory.Cli/TextRenderer.cs`
+- [X] T065 [P] [US4] Compute the error signature by normalising digits, GUIDs, hex, quoted literals, paths and timestamps, retaining the normalised text so a recall claim can be checked, in `src/Backstory.Memory/SignatureCalculator.cs`
+- [X] T066 [US4] Create and migrate the schema from `contracts/store-schema.sql`, in `src/Backstory.Memory/StoreSchema.cs`
+- [X] T067 [US4] Open the store with pooling disabled and a busy timeout, closing deterministically, in `src/Backstory.Memory/CaseStore.cs`
+- [X] T068 [US4] Record projects, cases, frames and evidence, redacted before storage, in `src/Backstory.Memory/CaseStore.cs`
+- [X] T069 [US4] Look up a prior occurrence scoped to the project, in `src/Backstory.Memory/CaseStore.cs`
+- [X] T070 [US4] Add the `solved_before_in_project` signal now that memory can answer it, in `src/Backstory.Ranking/SignalEvaluator.cs`
+- [X] T071 [US4] Include the prior occurrence in the brief (FR-033), in `src/Backstory.Brief/BriefComposer.cs`
+- [X] T072 [US4] Add `--no-memory` and `--mark-solved` to the command surface, in `src/Backstory.Cli/CommandLineOptions.cs`
+- [X] T073 [US4] Render the "seen before" banner in the text output per Build Spec 9, in `src/Backstory.Cli/TextRenderer.cs`
 
 **Checkpoint**: the second occurrence of an error costs less than the first.
 

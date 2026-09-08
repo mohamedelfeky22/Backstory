@@ -33,6 +33,7 @@ internal static class TextRenderer
     {
         var builder = new StringBuilder();
 
+        WriteSeenBefore(builder, result, now);
         WriteError(builder, result.Error);
 
         if (result.Suspects.Count > 0)
@@ -50,6 +51,37 @@ internal static class TextRenderer
         WriteRedaction(builder, result.Redaction);
 
         output.Write(builder.ToString());
+    }
+
+    /// <summary>
+    /// The banner Build Spec Section 9 asks for, above everything else.
+    /// </summary>
+    /// <remarks>
+    /// It goes first because it changes what the reader does next. A developer who
+    /// learns they have solved this before will go looking for what they did, and
+    /// learning it after reading the whole analysis is learning it too late.
+    /// </remarks>
+    private static void WriteSeenBefore(StringBuilder builder, AnalysisResult result, DateTimeOffset now)
+    {
+        if (result.MemoryUnavailable is { Length: > 0 } reason)
+        {
+            builder.AppendLine(CultureInfo.InvariantCulture,
+                $"(case memory unavailable, so this error was neither recalled nor recorded: {reason})");
+            builder.AppendLine();
+        }
+
+        if (result.PriorOccurrence is not { } prior)
+        {
+            return;
+        }
+
+        var status = prior.Status == CaseStatus.Solved ? ", and marked SOLVED" : string.Empty;
+
+        builder.AppendLine(CultureInfo.InvariantCulture,
+            $"SEEN BEFORE  this error was recorded here on {prior.FirstSeenAt:yyyy-MM-dd}, "
+            + $"last seen {RelativeTime.Describe(prior.LastSeenAt, now)}{status}. "
+            + $"{prior.OccurrenceCount} occurrence(s).");
+        builder.AppendLine();
     }
 
     private static void WriteError(StringBuilder builder, CapturedError? error)

@@ -39,6 +39,7 @@ public sealed class SourceCapTests : IDisposable
             Input = $"System.Exception: boom\n   at App.Huge.Go(Order o) in C:\\build\\src\\Huge.cs:line 3",
             Context = 3,
             Now = TestClock,
+            IncludeMemory = false,
         });
 
         // Resolved: we know exactly where it is, and that is worth telling the user.
