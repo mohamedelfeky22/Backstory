@@ -327,3 +327,35 @@ T070–T077 are done and covered: 463 tests, up 20 from the Phase 8 total. `Proj
 the FR-003 behaviour including the migration of a store written before the column existed, and
 `RenderNoticeTests` now asserts that every surface showing captured text renders a redaction as a
 chip — source and diffs were the two that did not.
+
+
+---
+
+## Phase 11: Developer experience (requested during Week 3)
+
+Two enhancements asked for after the convergence passes, while testing `serve` against a
+real exception. **Neither has a requirement in [spec.md](./spec.md)** — they are new scope,
+recorded here so a later `/speckit-converge` reads them as intended rather than as
+`unrequested` additions. They should be written up as FRs before Week 3 is called done.
+
+- [X] T081 Offer the project root the trace points at: read the absolute paths of `not_in_project` frames, compute the shared directory and its ancestors, and open the folder chooser there. **Deliberately does not switch projects** — the path comes from pasted text, and `ProjectDetector` accepts any readable directory, so a one-click switch would let a paste choose what Backstory indexes and reads (Principle VIII). The developer confirms in the chooser and gets FR-002's detection line
+- [X] T082 Re-analyse the paste automatically after switching projects, so the fix costs no retyping and no restart of the host
+- [X] T083 [P] Link a resolved frame and suspect to the editor at that line, via `vscode://file/{path}:{line}`. Permitted by research R2's own reasoning: Backstory renders a link, the browser asks, the operating system launches. Backstory starts no process, and `EditorLinkTests.TheHostStillStartsNoProcess` keeps it that way
+- [X] T084 [P] `tests/Backstory.Tests/EditorLinkTests.cs`: the scheme is a fixed literal so a path cannot become one; only resolved paths become links; the root offer never posts a project
+
+### What was not built, and why
+
+**The one-click "Set project root to X" button.** It was the request, and it is the one
+thing here that would have crossed a non-negotiable principle: pasted text nominating a
+directory that Backstory then indexes, reads onto the screen, and can carry into a brief.
+`ProjectDetector.Detect` validates that a path exists and is readable — not that it looks
+like anybody's code — so a directory of private keys is an acceptable project root as far
+as the code is concerned.
+
+The flow costs one extra click and keeps the boundary: the chooser opens at the suggested
+path, the developer sees the folder and what was detected in it, and re-analysis then
+happens on its own. Overturning this is a decision to take in the open — it would want an
+amendment to Principle VIII rather than a change to `roots.js`.
+
+**No endpoint changed.** Both features are rendering over the document and the endpoints
+that already existed, which is why `contracts/ui-api.md` still describes the whole surface.

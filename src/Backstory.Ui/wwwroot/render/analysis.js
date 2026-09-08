@@ -8,6 +8,8 @@ import { el, box, withRedactionChips } from "./text.js";
 import { renderSuspects } from "./suspects.js";
 import { renderGit } from "./git.js";
 import { collect, noticesFor, unplaced } from "./notices.js";
+import { renderRootOffer } from "./roots.js";
+import { openInEditor } from "./openin.js";
 
 const UNRESOLVED_REASON = {
   no_file_info: "the trace carried no file for this frame",
@@ -16,11 +18,23 @@ const UNRESOLVED_REASON = {
   file_unreadable: "the file could not be read",
 };
 
-export function renderAnalysis(result) {
+/**
+ * The document, as a page.
+ *
+ * @param onChooseRoot called with a directory the trace pointed at, when the developer
+ *   asks to look for the project there. Supplied by app.js, which owns the screens; a
+ *   renderer that navigates is a renderer doing two jobs.
+ */
+export function renderAnalysis(result, onChooseRoot) {
   const page = box("div", "analysis");
   const caps = collect(result);
 
   page.appendChild(header(result));
+
+  // Before the evidence, because when nothing resolved there is no evidence and this is
+  // the only thing on screen worth acting on.
+  const offer = onChooseRoot ? renderRootOffer(result, onChooseRoot) : null;
+  if (offer) page.appendChild(offer);
 
   if (result.prior_occurrence) {
     page.appendChild(prior(result.prior_occurrence));
@@ -117,6 +131,9 @@ function frameRow(frame) {
 
   if (frame.resolved_path) {
     row.appendChild(el("span", "frame-path", frame.resolved_path + ":" + frame.line));
+
+    const open = openInEditor(frame.resolved_path, frame.line);
+    if (open) row.appendChild(open);
   } else {
     // Every unresolved frame says why. Principle VII, and the difference between a
     // result and a hole.

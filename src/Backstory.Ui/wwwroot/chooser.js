@@ -14,7 +14,7 @@
 import { el, box } from "./render/text.js";
 
 export function renderChooser(startAt) {
-  import("./app.js").then(({ show, api, setProject, showInput }) => {
+  import("./app.js").then(({ show, api, setProject, showInput, analyse, state }) => {
     const page = box("div", "chooser");
     page.appendChild(el("h1", null, "Choose your project folder"));
 
@@ -143,6 +143,13 @@ export function renderChooser(startAt) {
 
           const note = el("p", "detected", detected);
           document.getElementById("screen").prepend(note);
+
+          // The paste is still in hand, so the developer who switched projects to make it
+          // resolve does not have to paste it again. This is the half of "no restart" that
+          // is actually felt: choose the right folder and the analysis is simply there.
+          if (state.lastText) {
+            analyse(state.lastText);
+          }
         })
         .catch((error) => {
           // FR-005: say why, on this screen, and let another folder be chosen.

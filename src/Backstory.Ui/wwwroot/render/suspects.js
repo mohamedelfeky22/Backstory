@@ -7,6 +7,7 @@
 import { el, box } from "./text.js";
 import { renderWindow } from "./source.js";
 import { noticesFor } from "./notices.js";
+import { openInEditor } from "./openin.js";
 
 /** Human wording for the signal kinds the ranker emits. */
 const SIGNAL_LABEL = {
@@ -57,7 +58,16 @@ function renderSuspect(suspect, window, expanded) {
   summary.appendChild(el("span", "suspect-score", suspect.score));
   item.appendChild(summary);
 
-  item.appendChild(el("div", "suspect-path", suspect.path + ":" + suspect.line));
+  const where = box("div", "suspect-path");
+  where.appendChild(el("span", null, suspect.path + ":" + suspect.line));
+
+  // The developer has read the failing line and wants to be in it. This is the shortest
+  // path from "here is what happened" to "here is where", and it is a link the browser
+  // hands to the operating system rather than anything Backstory launches.
+  const open = openInEditor(suspect.path, suspect.line);
+  if (open) where.appendChild(open);
+
+  item.appendChild(where);
 
   const signals = box("ul", "signals");
   for (const signal of suspect.signals) {

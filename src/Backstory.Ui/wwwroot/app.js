@@ -87,7 +87,7 @@ export async function analyse(text) {
     if (state.pending !== token) return;
 
     state.lastAnalysis = result;
-    show(renderAnalysis(result));
+    show(renderAnalysis(result, renderChooser));
 
     pinned.hidden = false;
     pinnedNote.textContent = "";
@@ -105,7 +105,7 @@ export async function openCase(id) {
     state.lastAnalysis = result;
     state.lastText = result.raw_input;
     state.lastCaseId = id;
-    show(renderAnalysis(result));
+    show(renderAnalysis(result, renderChooser));
     pinned.hidden = false;
   } catch (error) {
     show(box("div", "failure", el("p", null, error.message)));
