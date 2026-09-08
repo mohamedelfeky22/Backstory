@@ -1,0 +1,9 @@
+# Synthetic tree standing in for the Movies checkout.
+Movies.sln
+Api/Controllers/RecommendationsController.cs
+Api/Controllers/MoviesController.cs
+Api/Program.cs
+Domain/Services/RecommendationEngine.cs
+Domain/Entities/Movie.cs
+Infrastructure/MovieRepository.cs
+tests/Movies.Tests/Domain/RecommendationEngineTests.cs

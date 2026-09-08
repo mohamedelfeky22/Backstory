@@ -1,0 +1,10 @@
+System.IO.FileNotFoundException: Could not find file '/app/scripts/004_SeedData.sql'.
+File name: '/app/scripts/004_SeedData.sql'
+   at Interop.ThrowExceptionForIoErrno(ErrorInfo errorInfo, String path, Boolean isDirectory, Func`2 errorFolder)
+   at Microsoft.Win32.SafeHandles.SafeFileHandle.Open(String path, OpenFlags flags, Int32 mode)
+   at System.IO.FileStream.OpenHandle(FileMode mode, FileShare share, FileOptions options)
+   at System.IO.FileStream..ctor(String path, FileMode mode, FileAccess access, FileShare share, Int32 bufferSize, FileOptions options)
+   at System.IO.StreamReader.ValidateArgsAndOpenPath(String path, Encoding encoding, Int32 bufferSize)
+   at System.IO.File.ReadAllText(String path, Encoding encoding)
+   at DbUpDemo.Runners.MigrationRunner.ExecuteScripts(String scriptsFolder) in /app/src/DbUpDemo/Runners/MigrationRunner.cs:line 55
+   at DbUpDemo.Program.Main(String[] args) in /app/src/DbUpDemo/Program.cs:line 18

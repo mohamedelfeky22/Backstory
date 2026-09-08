@@ -1,0 +1,11 @@
+# Synthetic tree standing in for the HealthRecordApp checkout.
+HealthRecordApp.sln
+Api/Controllers/EncountersController.cs
+Api/Controllers/PatientsController.cs
+Api/Program.cs
+Core/Services/PatientEncounterService.cs
+Core/Services/PatientService.cs
+Core/Entities/Encounter.cs
+Infrastructure/Data/AppDbContext.cs
+Infrastructure/Repositories/EncounterRepository.cs
+tests/HealthRecordApp.Tests/Services/PatientEncounterServiceTests.cs

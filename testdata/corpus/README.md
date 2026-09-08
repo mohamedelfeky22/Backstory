@@ -80,7 +80,7 @@ than a crash or an empty result, and a corpus with no negative cases cannot test
 
 ## Current contents
 
-Nine admissible samples against the thirty SC-003 requires.
+Twelve admissible samples against the thirty SC-003 requires.
 
 | Sample | Language | What it exercises |
 |---|---|---|
@@ -90,21 +90,33 @@ Nine admissible samples against the thirty SC-003 requires.
 | `dotnet-local-function` | C# | `g__inner|N_M` local function frame |
 | `dotnet-inner-exception` | C# | `--->` inner-exception chain |
 | `framework-only` | C# | Nothing should resolve (SC-008 negative case) |
+| `dotnet-ef-concurrency` | C# | **Deep framework stack**: 10 frames, 3 of them the developer's. EF Core + ASP.NET noise, plus a `lambda_method15` dispatch stub |
+| `dotnet-linq-lambda-nullref` | C# | Throw site inside a closure; same file resolved at two different lines |
+| `dotnet-container-posix-paths` | C# | **POSIX container paths** (`/app/...`) remapped onto a Windows checkout, with a `Program.cs` decoy |
 | `generic-python-keyerror` | Python | `File "path", line N` quoted form |
 | `generic-python-syntaxerror` | Python | Relative path, interpreter-internal frames |
 | `generic-node-typeerror` | Node | `path:line:col`, `node:internal/*` frames |
 
-Every one came from a program that genuinely crashed; none was hand-written.
+Every one came from a program that genuinely crashed; none was hand-written. The three
+`dotnet-ef-concurrency`, `dotnet-linq-lambda-nullref` and `dotnet-container-posix-paths`
+samples were supplied from real repositories (HealthRecordApp, Movies, DbUpDemo).
 
-**Still needed: 21 more.** The gap is not sample count for its own sake — it is the
-shapes these nine cannot cover, all of which need traces from a real codebase:
+Two of them earned their place immediately by exposing defects no synthetic trace had:
+the EF stack revealed that frames without a dotted symbol were being dropped entirely,
+and the container trace was the first real test of the build-path remapping in R3.
 
-- traces recorded on a **CI build agent**, so build-path remapping is proven against real
-  agent paths rather than a constructed one
-- **deep framework stacks** (ASP.NET, EF) where two frames matter out of forty
-- **genuine filename ambiguity**, a solution with three `Program.cs` files, so the
-  tie-refusal is exercised outside a unit test
-- a **release build without debug symbols**, so `no_file_info` is seen in the wild
+**Still needed: 18 more.** The remaining gaps, in rough order of value:
+
+- **A genuine ambiguity.** A solution with two files whose paths tie at the longest
+  suffix, so the refusal to guess is exercised on real output rather than only in a
+  unit test. The `Program.cs` decoy in `dotnet-container-posix-paths` is disambiguated
+  by a longer match, so it proves the opposite case.
+- **A release build with no debug symbols**, where user-code frames carry no location
+  and `no_file_info` is the correct answer for the developer's own code.
+- **A CI build-agent trace** (`/home/runner/work/...`, `C:gent\_work\...`) to sit
+  alongside the container case.
+- **A test-runner failure** (xUnit/NUnit), which classifies as `test` rather than
+  `exception` and takes a different path through the pipeline.
 
 ## Naming
 

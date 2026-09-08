@@ -67,10 +67,8 @@ internal static partial class FrameLineParser
         }
 
         var symbol = rest[..open];
-        if (!symbol.Contains('.', StringComparison.Ordinal))
+        if (!IsPlausibleSymbol(symbol))
         {
-            // A dotted symbol is what separates a frame from prose that happens to
-            // contain a bracket.
             return false;
         }
 
@@ -83,6 +81,51 @@ internal static partial class FrameLineParser
         }
 
         frame = new FrameLine(symbol, null, 0);
+        return true;
+    }
+
+    /// <summary>
+    /// Whether the text before the parameter list looks like a method symbol rather
+    /// than prose that happens to contain a bracket.
+    /// </summary>
+    /// <remarks>
+    /// The discriminator is the absence of whitespace, not the presence of a dot.
+    /// Requiring a dot silently dropped runtime-generated dispatch stubs, which carry
+    /// no namespace at all: a real ASP.NET trace containing
+    /// "lambda_method15(Closure, Object, Object[])" reported nine frames where the
+    /// developer could count ten. Losing a frame is a small inaccuracy on its own and
+    /// a serious one against Principle VII, which promises that every frame is
+    /// accounted for -- a reader who cannot reconcile our count against their trace
+    /// has no reason to trust the rest of the analysis.
+    /// <para>
+    /// Prose is still rejected: "at least 5 items (see docs)" leaves "least 5 items "
+    /// before the bracket, and the whitespace gives it away. Only text classified as
+    /// reference-language exception output reaches this method at all, which bounds
+    /// the risk further.
+    /// </para>
+    /// </remarks>
+    private static bool IsPlausibleSymbol(string symbol)
+    {
+        if (symbol.Length == 0)
+        {
+            return false;
+        }
+
+        // Mangled names begin with '<'; ordinary ones with a letter or underscore.
+        var first = symbol[0];
+        if (!char.IsLetter(first) && first != '_' && first != '<')
+        {
+            return false;
+        }
+
+        foreach (var c in symbol)
+        {
+            if (char.IsWhiteSpace(c))
+            {
+                return false;
+            }
+        }
+
         return true;
     }
 }

@@ -1,0 +1,12 @@
+{
+  "source": "Movies, real NullReferenceException inside a LINQ pipeline, supplied by the repository owner 2026-09-08",
+  "confirmedBy": "human",
+  "kind": "exception",
+  "errorType": "System.NullReferenceException",
+  "topUserFrame": {
+    "path": "Domain/Services/RecommendationEngine.cs",
+    "line": 88,
+    "symbol": "Movies.Domain.Services.RecommendationEngine.GetSimilarMovies (lambda)"
+  },
+  "notes": "The throw site is a closure body, so the top user frame is the mangled '<>c__DisplayClass8_0.<GetSimilarMovies>b__1' rather than a plain method. Demangling matters most here: undemangled it reads 'b__1', which tells the developer nothing about where they are. It resolves to 'GetSimilarMovies (lambda)', naming the method they actually wrote. RecommendationEngine.cs appears twice at different lines - 88 for the lambda and 95 for the enclosing method - which confirms resolution is per-frame rather than per-file. The three System.Linq frames between them correctly carry no location. Provenance: trace from the repository owner; top-frame expectation derived by reading it."
+}

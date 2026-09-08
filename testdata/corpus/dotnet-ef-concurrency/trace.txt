@@ -1,0 +1,11 @@
+Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException: The database operation was expected to affect 1 row(s), but actually affected 0 row(s); data may have been modified or deleted since entities were loaded.
+   at Microsoft.EntityFrameworkCore.Update.AffectedCountModificationCommandBatch.Consume(RelationalDataReader reader)
+   at Microsoft.EntityFrameworkCore.Update.ReaderModificationCommandBatch.ExecuteAsync(IRelationalConnection connection, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.Update.Internal.BatchExecutor.ExecuteAsync(IEnumerable`1 commandBatches, IRelationalConnection connection, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.ChangeTracking.Internal.StateManager.SaveChangesAsync(IReadOnlyList`1 entriesToSave, CancellationToken cancellationToken)
+   at HealthRecordApp.Infrastructure.Data.AppDbContext.SaveChangesAsync(CancellationToken cancellationToken) in D:\Projects\HealthRecordApp\Infrastructure\Data\AppDbContext.cs:line 45
+   at HealthRecordApp.Core.Services.PatientEncounterService.UpdateEncounterNotesAsync(Guid encounterId, String notes, CancellationToken cancellationToken) in D:\Projects\HealthRecordApp\Core\Services\PatientEncounterService.cs:line 112
+   at HealthRecordApp.Api.Controllers.EncountersController.UpdateNotes(Guid id, UpdateNotesRequest request, CancellationToken cancellationToken) in D:\Projects\HealthRecordApp\Api\Controllers\EncountersController.cs:line 68
+   at lambda_method15(Closure, Object, Object[])
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ActionMethodExecutor.TaskOfIActionResultExecutor.Execute(IActionResultTypeMapper mapper, ObjectMethodExecutor executor, Object controller, Object[] arguments)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.<InvokeActionMethodAsync>g__Awaited|12_0(ControllerActionInvoker invoker, Task innerValueOfTask, CancellationToken cancellationToken)

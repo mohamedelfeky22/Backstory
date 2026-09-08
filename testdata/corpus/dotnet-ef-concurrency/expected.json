@@ -1,0 +1,12 @@
+{
+  "source": "HealthRecordApp, real EF Core concurrency failure supplied by the repository owner 2026-09-08",
+  "confirmedBy": "human",
+  "kind": "exception",
+  "errorType": "Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException",
+  "topUserFrame": {
+    "path": "Infrastructure/Data/AppDbContext.cs",
+    "line": 45,
+    "symbol": "HealthRecordApp.Infrastructure.Data.AppDbContext.SaveChangesAsync"
+  },
+  "notes": "The deep-framework case, and the clearest demonstration of why US2 exists: ten frames, of which three are the developer's. Four EF Core frames precede the user code and three ASP.NET frames follow it, none carrying a location. Provenance: the trace came from the repository owner; the top-frame expectation was derived by reading it, and is unambiguous because only HealthRecordApp.* frames carry an 'in <path>:line' tail. Two further points of interest. It was supplied as an async state machine example but contains no <X>d__N.MoveNext() frame at all - the runtime unwound them before printing, which corroborates the correction made to research R2. And ordinal 7 is 'lambda_method15(Closure, Object, Object[])', a runtime-generated dispatch stub with no namespace; it was silently dropped until this sample exposed the dotted-symbol requirement in the frame parser, leaving the developer to count ten frames where Backstory reported nine."
+}

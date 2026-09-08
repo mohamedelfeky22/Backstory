@@ -1,0 +1,12 @@
+# Synthetic tree standing in for the DbUpDemo checkout.
+# tests/DbUpDemo.Tests/Program.cs is a deliberate decoy: a second Program.cs that
+# the frame must NOT resolve to. It shares one trailing segment; the real file
+# shares three, so the longest-suffix match separates them without guessing.
+DbUpDemo.sln
+src/DbUpDemo/DbUpDemo.csproj
+src/DbUpDemo/Program.cs
+src/DbUpDemo/Runners/MigrationRunner.cs
+scripts/001_Init.sql
+scripts/004_SeedData.sql
+tests/DbUpDemo.Tests/Program.cs
+tests/DbUpDemo.Tests/MigrationRunnerTests.cs

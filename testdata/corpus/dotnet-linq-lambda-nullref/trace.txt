@@ -1,0 +1,7 @@
+System.NullReferenceException: Object reference not set to an instance of an object.
+   at Movies.Domain.Services.RecommendationEngine.<>c__DisplayClass8_0.<GetSimilarMovies>b__1(Movie m) in C:\Dev\Movies\Domain\Services\RecommendationEngine.cs:line 88
+   at System.Linq.Enumerable.WhereSelectEnumerableIterator`2.MoveNext()
+   at System.Linq.Enumerable.OrderByDescending[TSource,TKey](IEnumerable`1 source, Func`2 keySelector, IComparer`1 comparer)
+   at System.Linq.Enumerable.Take[TSource](IEnumerable`1 source, Int32 count)
+   at Movies.Domain.Services.RecommendationEngine.GetSimilarMovies(Guid movieId, Int32 count) in C:\Dev\Movies\Domain\Services\RecommendationEngine.cs:line 95
+   at Movies.Api.Controllers.RecommendationsController.Get(Guid movieId) in C:\Dev\Movies\Api\Controllers\RecommendationsController.cs:line 32

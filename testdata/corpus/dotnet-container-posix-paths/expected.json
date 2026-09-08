@@ -1,0 +1,12 @@
+{
+  "source": "DbUpDemo, real FileNotFoundException from a Linux container run, supplied by the repository owner 2026-09-08",
+  "confirmedBy": "human",
+  "kind": "exception",
+  "errorType": "System.IO.FileNotFoundException",
+  "topUserFrame": {
+    "path": "src/DbUpDemo/Runners/MigrationRunner.cs",
+    "line": 55,
+    "symbol": "DbUpDemo.Runners.MigrationRunner.ExecuteScripts"
+  },
+  "notes": "The most valuable sample in the corpus so far, because it is the case research R3 was designed for and had never been tested against real output. Frames carry POSIX container paths (/app/src/DbUpDemo/...) that exist on no developer's machine, and they resolve against a Windows checkout by longest trailing-segment match - separator normalisation and remapping exercised together, on a trace nobody wrote for the purpose. The manifest includes tests/DbUpDemo.Tests/Program.cs as a deliberate decoy: it shares one trailing segment with /app/src/DbUpDemo/Program.cs while the real file shares three, so the match separates them without the resolver having to guess. Also note the second line of the message, \"File name: '/app/scripts/004_SeedData.sql'\", which contains a path but is not a frame; the .NET parser correctly ignores it rather than inventing an eighth suspect. Provenance: trace from the repository owner; top-frame expectation derived by reading it."
+}

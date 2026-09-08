@@ -118,6 +118,49 @@ public sealed class DotNetStackTraceParserTests
     /// then was long enough to overflow that bound, so the defect stayed invisible.
     /// Short paths are ordinary inside CI containers.
     /// </remarks>
+    /// <summary>
+    /// Regression: runtime-generated dispatch stubs were silently dropped.
+    /// </summary>
+    /// <remarks>
+    /// The parser required a dotted symbol, which excluded frames the runtime emits
+    /// with no namespace at all. A real ASP.NET trace containing lambda_method15
+    /// reported nine frames where the developer could count ten. Losing a frame is a
+    /// small inaccuracy on its own and a serious one against Principle VII: a reader
+    /// who cannot reconcile our count against their own has no reason to trust the
+    /// rest of the analysis. The discriminator is now the absence of whitespace.
+    /// </remarks>
+    [Fact]
+    public void KeepsRuntimeGeneratedFramesWithNoNamespace()
+    {
+        const string trace = """
+            System.Exception: boom
+               at MyApp.Controllers.Home.Index() in C:\src\Home.cs:line 4
+               at lambda_method15(Closure, Object, Object[])
+               at Microsoft.AspNetCore.Mvc.Infrastructure.ActionMethodExecutor.Execute(Object controller)
+            """;
+
+        var frames = DotNetStackTraceParser.Parse(trace).Frames;
+
+        Assert.Equal(3, frames.Count);
+        Assert.Equal("lambda_method15", frames[1].Symbol);
+        Assert.Null(frames[1].FileRef);
+    }
+
+    /// <summary>
+    /// The other half of that change: prose must still be rejected. Whitespace before
+    /// the bracket is what gives it away.
+    /// </summary>
+    [Theory]
+    [InlineData("   at least 5 items (see docs)")]
+    [InlineData("   see Program (the entry point)")]
+    [InlineData("   4 errors (2 warnings)")]
+    public void RejectsProseThatHappensToContainABracket(string line)
+    {
+        var trace = "System.Exception: boom\n" + line;
+
+        Assert.Empty(DotNetStackTraceParser.Parse(trace).Frames);
+    }
+
     [Theory]
     [InlineData(@"C:\build\src\Huge.cs", 3)]
     [InlineData(@"C:\a\B.cs", 7)]
