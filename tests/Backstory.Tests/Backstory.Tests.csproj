@@ -44,6 +44,7 @@
     <ProjectReference Include="..\..\src\Backstory.Brief\Backstory.Brief.csproj" />
     <ProjectReference Include="..\..\src\Backstory.Git\Backstory.Git.csproj" />
     <ProjectReference Include="..\..\src\Backstory.Memory\Backstory.Memory.csproj" />
+    <ProjectReference Include="..\..\src\Backstory.Ui\Backstory.Ui.csproj" />
   </ItemGroup>
 
 </Project>

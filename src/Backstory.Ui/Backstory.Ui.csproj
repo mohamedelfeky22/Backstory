@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!--
+      The one project permitted to listen. BannedSymbols.Ui.txt keeps every
+      outbound ban in force: Principle III forbids dialling out, and listening
+      on loopback is not dialling.
+    -->
+    <BackstoryUiProject>true</BackstoryUiProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Backstory.Analysis\Backstory.Analysis.csproj" />
+    <ProjectReference Include="..\Backstory.Memory\Backstory.Memory.csproj" />
+    <ProjectReference Include="..\Backstory.Brief\Backstory.Brief.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      The front end ships inside the binary rather than beside it. A loose
+      wwwroot/ would be a second thing to distribute, a second thing to get out
+      of step, and a directory something else could write to.
+    -->
+    <EmbeddedResource Include="wwwroot\**\*" LogicalName="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

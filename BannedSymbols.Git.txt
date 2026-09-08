@@ -14,3 +14,5 @@ M:System.DateTime.get_Now();Principle I / FR-035: the clock is an input. Only Ba
 M:System.DateTime.get_UtcNow();Principle I / FR-035: the clock is an input. Only Backstory.Cli may read it.
 T:System.Random;Principle I / FR-035: analysis output MUST be deterministic.
 T:System.Activator;Native AOT: no runtime type activation.
+T:System.Net.HttpListener;Principle III / FR-031: only Backstory.Ui may listen, on loopback. Listening is not dialling, but the capability stays in one project.
+T:System.Net.HttpListenerContext;Principle III / FR-031: only Backstory.Ui may serve requests.

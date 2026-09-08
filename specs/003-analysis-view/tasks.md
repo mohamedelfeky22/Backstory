@@ -83,7 +83,7 @@ failing line and confirm the analysis appears with no further action, the failin
 the diff prominent.
 
 - [ ] T019 [US1] `src/Backstory.Ui/Handlers/AnalyzeHandler.cs`: `POST /api/analyze` runs `AnalysisPipeline.Run` against the current project and returns **the analysis document as published**, `schema_version: 2` — the same bytes `backstory --json` prints, not a browser-shaped variant (research R7)
-- [ ] T020 [US1] The clock is read once, here, at the edge, and passed inward as `AnalysisOptions.Now`. `Backstory.Ui` must not be able to read a clock; add it to the ban list rather than relying on discipline
+- [ ] T020 [US1] The clock is read once **per request**, here, and passed inward as `AnalysisOptions.Now`. *(Corrected during Phase 1: this task originally said `Backstory.Ui` must not be able to read a clock, which is wrong — `Backstory.Ui` is a delivery layer, and a host that read the clock once at startup would report every recency as of launch. The rule that actually matters is "read at the edge, once per operation, passed inward", so the clock is permitted in the two delivery projects and banned in the other eight. `BanNarrowingTests` changes from "only the CLI" to "only delivery".)*
 - [ ] T021 [P] [US1] `src/Backstory.Ui/wwwroot/index.html`: the shell, dark by default, with the session token in a `<meta>` element and no inline script — the CSP forbids inline execution, which is the point
 - [ ] T022 [P] [US1] `src/Backstory.Ui/wwwroot/app.css`: the dark theme, the two screens, and a layout that stays readable in a narrow window beside an editor
 - [ ] T023 [US1] `src/Backstory.Ui/wwwroot/render/text.js`: **the only place captured text becomes a DOM node.** `textContent`, never `innerHTML`. Every other renderer goes through it

@@ -40,6 +40,19 @@ internal static class Program
             return ExitUsage;
         }
 
+        if (options.Serve)
+        {
+            try
+            {
+                return ServeCommand.Run();
+            }
+            catch (Ui.LocalHostException ex)
+            {
+                Console.Error.WriteLine($"backstory: {ex.Message}");
+                return ExitUsage;
+            }
+        }
+
         string? input;
         try
         {
@@ -246,6 +259,7 @@ internal static class Program
         Console.Error.WriteLine("backstory - see the source behind an error");
         Console.Error.WriteLine();
         Console.Error.WriteLine("usage:");
+        Console.Error.WriteLine("  backstory serve                     open the analysis view in your browser");
         Console.Error.WriteLine("  dotnet test 2>&1 | backstory --project .");
         Console.Error.WriteLine("  backstory --input crash.txt --project D:/Projects/App");
         Console.Error.WriteLine();

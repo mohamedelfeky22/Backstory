@@ -27,6 +27,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Backstory.Analysis\Backstory.Analysis.csproj" />
+    <ProjectReference Include="..\Backstory.Ui\Backstory.Ui.csproj" />
     <ProjectReference Include="..\Backstory.Domain\Backstory.Domain.csproj" />
   </ItemGroup>
 

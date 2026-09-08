@@ -47,6 +47,9 @@ internal sealed record CommandLineOptions
     /// <summary>Mark the matching case solved and exit.</summary>
     internal bool MarkSolved { get; init; }
 
+    /// <summary>Serve the local interface instead of analysing one paste.</summary>
+    internal bool Serve { get; init; }
+
     internal string? Error { get; init; }
 
     /// <summary>Turns the command surface into the analysis request it describes.</summary>
@@ -89,6 +92,12 @@ internal sealed record CommandLineOptions
                 // operation, so the verb is optional: both forms work, and Week 4 can
                 // add sibling verbs without breaking either.
                 case "analyze" when i == 0:
+                    break;
+
+                // The desktop app and the CLI are one binary sharing one core, which is
+                // what the constitution requires. The verb is how they differ.
+                case "serve" when i == 0:
+                    options = options with { Serve = true };
                     break;
 
                 case "--project":

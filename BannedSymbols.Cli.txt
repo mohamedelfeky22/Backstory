@@ -11,3 +11,5 @@ M:System.IO.File.Delete(System.String);Principle VI: Backstory MUST NOT delete u
 M:System.IO.File.Move(System.String,System.String);Principle VI: Backstory MUST NOT move user files.
 T:System.Random;Principle I / FR-035: analysis output MUST be deterministic.
 T:System.Activator;Native AOT: no runtime type activation.
+T:System.Net.HttpListener;Principle III / FR-031: only Backstory.Ui may listen, on loopback. Listening is not dialling, but the capability stays in one project.
+T:System.Net.HttpListenerContext;Principle III / FR-031: only Backstory.Ui may serve requests.

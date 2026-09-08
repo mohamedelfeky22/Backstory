@@ -6,3 +6,5 @@ T:System.Net.WebClient;Principle III / FR-024: no network request, in tests eith
 T:System.Net.WebRequest;Principle III / FR-024: no network request, in tests either.
 T:System.Net.Dns;Principle III / FR-024: no hostname resolution, in tests either.
 T:System.Activator;Native AOT: no runtime type activation.
+T:System.Net.HttpListener;Principle III / FR-031: only Backstory.Ui may listen, on loopback. Listening is not dialling, but the capability stays in one project.
+T:System.Net.HttpListenerContext;Principle III / FR-031: only Backstory.Ui may serve requests.

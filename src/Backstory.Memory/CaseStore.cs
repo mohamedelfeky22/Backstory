@@ -340,6 +340,151 @@ public sealed class CaseStore : IDisposable
         }
     }
 
+    /// <summary>
+    /// The projects this developer has analysed something in, most recent first.
+    /// </summary>
+    /// <remarks>
+    /// Ordered by the newest case in each project rather than by a `last_used_at`
+    /// column, because there is no such column and adding one would be a migration
+    /// against a store already holding real history. "When you last used this project"
+    /// and "when you last analysed something in it" are the same fact here — the store
+    /// only ever hears about a project because an error happened in it.
+    /// <para>
+    /// Note that `root_path` is stored normalised, which on Windows means lowercased,
+    /// so the path is for matching rather than for display. `name` keeps its original
+    /// case and is what a developer should see.
+    /// </para>
+    /// </remarks>
+    public IReadOnlyList<ProjectSummary> ListProjects()
+    {
+        if (_connection is null)
+        {
+            return [];
+        }
+
+        try
+        {
+            using var command = _connection.CreateCommand();
+            command.CommandText = """
+                SELECT p.root_path, p.name, p.detected_language, p.build_system,
+                       MAX(c.created_at) AS last_used
+                FROM projects p
+                LEFT JOIN cases c ON c.project_id = p.id
+                GROUP BY p.id
+                ORDER BY last_used DESC NULLS LAST, p.created_at DESC
+                """;
+
+            var projects = new List<ProjectSummary>();
+            using var reader = command.ExecuteReader();
+
+            while (reader.Read())
+            {
+                projects.Add(new ProjectSummary
+                {
+                    Root = reader.GetString(0),
+                    Name = reader.IsDBNull(1) ? reader.GetString(0) : reader.GetString(1),
+                    DetectedLanguage = reader.IsDBNull(2) ? null : reader.GetString(2),
+                    BuildSystem = reader.IsDBNull(3) ? null : reader.GetString(3),
+                    LastUsedAt = reader.IsDBNull(4) ? null : ParseInstant(reader.GetString(4)),
+                });
+            }
+
+            return projects;
+        }
+        catch (SqliteException)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>The most recent cases for one project, newest first.</summary>
+    /// <remarks>
+    /// Scoped to the project for the same reason <see cref="FindPrior"/> is: a list
+    /// mixing in somebody else's codebase would be worse than no list.
+    /// </remarks>
+    public IReadOnlyList<CaseSummary> ListRecentCases(string projectRoot, int limit)
+    {
+        if (_connection is null)
+        {
+            return [];
+        }
+
+        try
+        {
+            using var command = _connection.CreateCommand();
+            command.CommandText = """
+                SELECT c.id, c.kind, c.error_type, c.error_message, c.status, c.created_at,
+                       (SELECT COUNT(*) FROM cases s
+                        WHERE s.project_id = c.project_id AND s.signature = c.signature)
+                FROM cases c
+                JOIN projects p ON p.id = c.project_id
+                WHERE p.root_path = $root
+                ORDER BY c.created_at DESC, c.id DESC
+                LIMIT $limit
+                """;
+            command.Parameters.AddWithValue("$root", Normalise(projectRoot));
+            command.Parameters.AddWithValue("$limit", limit);
+
+            var cases = new List<CaseSummary>();
+            using var reader = command.ExecuteReader();
+
+            while (reader.Read())
+            {
+                cases.Add(new CaseSummary
+                {
+                    Id = reader.GetInt64(0),
+                    Kind = reader.GetString(1),
+                    ErrorType = reader.IsDBNull(2) ? null : reader.GetString(2),
+                    ErrorMessage = reader.IsDBNull(3) ? null : reader.GetString(3),
+                    Status = ParseStatus(reader.GetString(4)),
+                    CreatedAt = ParseInstant(reader.GetString(5)),
+                    OccurrenceCount = reader.GetInt32(6),
+                });
+            }
+
+            return cases;
+        }
+        catch (SqliteException)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>
+    /// The captured text of one case, so it can be analysed again.
+    /// </summary>
+    /// <remarks>
+    /// Scoped to the project, which is what makes a case from another project simply
+    /// absent rather than forbidden — the caller learns nothing about what exists
+    /// elsewhere.
+    /// </remarks>
+    public string? FindCaseInput(string projectRoot, long caseId)
+    {
+        if (_connection is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            using var command = _connection.CreateCommand();
+            command.CommandText = """
+                SELECT c.raw_input
+                FROM cases c
+                JOIN projects p ON p.id = c.project_id
+                WHERE p.root_path = $root AND c.id = $id
+                """;
+            command.Parameters.AddWithValue("$root", Normalise(projectRoot));
+            command.Parameters.AddWithValue("$id", caseId);
+
+            return command.ExecuteScalar() as string;
+        }
+        catch (SqliteException)
+        {
+            return null;
+        }
+    }
+
     public void Dispose()
     {
         _connection?.Close();

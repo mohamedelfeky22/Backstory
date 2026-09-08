@@ -9,6 +9,7 @@
     <Project Path="src/Backstory.Parsing/Backstory.Parsing.csproj" />
     <Project Path="src/Backstory.Ranking/Backstory.Ranking.csproj" />
     <Project Path="src/Backstory.Resolution/Backstory.Resolution.csproj" />
+    <Project Path="src/Backstory.Ui/Backstory.Ui.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Backstory.Tests/Backstory.Tests.csproj" />

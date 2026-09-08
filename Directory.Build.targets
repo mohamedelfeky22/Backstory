@@ -17,6 +17,7 @@
       BackstoryGitProject    may start a process. Backstory.Git only.
       BackstoryWriterProject may write files. Backstory.Memory only.
       BackstoryCliProject    may write files and read the clock. Backstory.Cli only.
+      BackstoryUiProject     may listen on loopback and read the clock. Backstory.Ui only.
       BackstoryTestProject   narrowed for fixtures. Tests only.
 
     BanNarrowingTests asserts these stay narrow, because a ban list that widens
@@ -27,6 +28,7 @@
     <BackstoryBannedSymbolsFile Condition="'$(BackstoryGitProject)' == 'true'">BannedSymbols.Git.txt</BackstoryBannedSymbolsFile>
     <BackstoryBannedSymbolsFile Condition="'$(BackstoryWriterProject)' == 'true'">BannedSymbols.Writer.txt</BackstoryBannedSymbolsFile>
     <BackstoryBannedSymbolsFile Condition="'$(BackstoryCliProject)' == 'true'">BannedSymbols.Cli.txt</BackstoryBannedSymbolsFile>
+    <BackstoryBannedSymbolsFile Condition="'$(BackstoryUiProject)' == 'true'">BannedSymbols.Ui.txt</BackstoryBannedSymbolsFile>
     <BackstoryBannedSymbolsFile Condition="'$(BackstoryTestProject)' == 'true'">BannedSymbols.Tests.txt</BackstoryBannedSymbolsFile>
     <BackstoryBannedSymbolsFile Condition="'$(BackstoryBannedSymbolsFile)' == ''">BannedSymbols.txt</BackstoryBannedSymbolsFile>
   </PropertyGroup>
