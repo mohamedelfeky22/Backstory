@@ -1,0 +1,10 @@
+java.lang.RuntimeException: Failed to process batch order #9821
+    at com.example.batch.OrderBatchJob.execute(OrderBatchJob.java:45)
+    at com.example.Scheduler.runJob(Scheduler.java:18)
+    at java.base/java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:539)
+    at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:264)
+    Caused by: java.sql.SQLException: ORA-00933: SQL command not properly ended
+        at oracle.jdbc.driver.T4PreparedStatement.executeInternal(T4PreparedStatement.java:685)
+        at oracle.jdbc.driver.T4PreparedStatement.executeQuery(T4PreparedStatement.java:729)
+        at com.example.repository.OrderRepository.save(OrderRepository.java:88)
+        ... 4 more

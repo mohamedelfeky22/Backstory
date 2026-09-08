@@ -1,0 +1,12 @@
+{
+  "source": "Real CPython KeyError from an analytics service, supplied by the repository owner 2026-09-08",
+  "confirmedBy": "human",
+  "kind": "generic",
+  "errorType": "KeyError",
+  "topUserFrame": {
+    "path": "engine.py",
+    "line": 210,
+    "symbol": "engine.py"
+  },
+  "notes": "The simplest sample in the corpus and kept for exactly that reason: two frames, one file, both resolving, no framework noise and nothing exotic about the paths. A corpus made only of hard cases stops telling you whether the ordinary case still works."
+}

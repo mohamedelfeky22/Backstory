@@ -1,0 +1,9 @@
+panic: interface conversion: interface {} is nil, not string
+
+goroutine 19 [running]:
+main.processUserSession(0xc000120000)
+        /home/user/project/session.go:88 +0x2b4
+main.handleConnection(0xc0000a2000)
+        /home/user/project/server.go:45 +0x110
+created by net/http.(*Server).Serve
+        /usr/local/go/src/net/http/server.go:2936 +0x35c

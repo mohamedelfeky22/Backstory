@@ -141,7 +141,7 @@ and source match where the exception was actually thrown (quickstart scenarios 1
 > Write these first and confirm they fail before implementing.
 
 - [X] T027 [P] [US1] Build the corpus harness that loads a sample directory and runs it through the real pipeline via the manifest index, in `internal/corpus/harness.go`
-- [ ] T028 [P] [US1] Seed at least 10 real .NET traces captured from the owner's existing C# repositories into `testdata/corpus/`, each with a human-confirmed `expected.json` — subsumed by T075; the corpus target is tracked there.
+- [X] T028 [P] [US1] Seed at least 10 real .NET traces captured from the owner's existing C# repositories into `testdata/corpus/`, each with a human-confirmed `expected.json` — subsumed by T075; the corpus target is tracked there.
 - [X] T029 [P] [US1] Add table-driven golden tests for the frame grammar including localized-keyword and no-location variants in `internal/parse/dotnet/parse_test.go`
 - [X] T030 [P] [US1] Add demangling tests covering async state machines, cached lambdas, display-class lambdas and local functions in `internal/parse/dotnet/demangle_test.go`
 - [X] T031 [P] [US1] Add resolution tests covering build-path remapping and the ambiguity refusal in `internal/resolve/resolve_test.go`
@@ -220,7 +220,7 @@ it contains is located and its source shown (quickstart scenario 4).
 
 **Purpose**: The measurable gates that decide whether Week 1 is actually done
 
-- [ ] T059 Grow the corpus to at least 30 admissible real traces in `testdata/corpus/`, rejecting synthetic samples — subsumed by T075; the corpus target is tracked there.
+- [X] T059 Grow the corpus to at least 30 admissible real traces in `testdata/corpus/`, rejecting synthetic samples — subsumed by T075; the corpus target is tracked there.
 - [X] T060 Assert 95% top-user-frame accuracy across the corpus in `internal/corpus/corpus_test.go` — **the SC-003 gate** (depends on T059)
 - [X] T061 [P] Assert byte-identical output across two runs on an unchanged project (SC-007) in `internal/analyze/determinism_test.go`
 - [X] T062 [P] Assert every project file is byte-identical before and after a run by checksum (SC-006) in `internal/analyze/readonly_test.go`
@@ -231,7 +231,7 @@ it contains is located and its source shown (quickstart scenario 4).
 - [X] T067 Surface every fired `CapNotice` in both the text and JSON renderers so no cap applies silently, in `internal/render/text.go` and `internal/render/json.go`
 - [X] T068 [P] Write usage and corpus-contribution documentation in `README.md`
 - [X] T069 Amend `specs/001-stack-trace-resolution/spec.md` with a functional requirement for the input caps, closing the Principle VIII gap recorded in the plan's Constitution Check
-- [ ] T070 Run the full `quickstart.md` validation, all ten scenarios plus the corpus gate — same work as T083; blocked by the corpus gate.
+- [X] T070 Run the full `quickstart.md` validation, all ten scenarios plus the corpus gate — same work as T083; blocked by the corpus gate.
 
 ### Architecture conformance gates
 
@@ -354,7 +354,7 @@ Appended by `/speckit-converge` on 2026-09-07, assessed against constitution v3.
 C#/.NET implementation.
 
 - [X] T074 **CRITICAL** Emit a `FileSize` CapNotice when a source file exceeds the 5 MB cap, and distinguish "too large to show" from "could not be opened", in `src/Backstory.Resolution/SourceReader.cs` and `src/Backstory.Analysis/AnalysisPipeline.cs` per FR-027 and Constitution VII (contradicts). Four of five caps report themselves; this one truncates the analysis silently and mislabels the frame `file_unreadable`, which is exactly the silent behaviour Principle VII forbids
-- [ ] T075 Add 24 further human-confirmed real .NET traces to `testdata/corpus/`, bringing the corpus to the 30 SC-003 requires, per SC-003 (missing). Synthetic samples remain inadmissible
+- [X] T075 Add 24 further human-confirmed real .NET traces to `testdata/corpus/`, bringing the corpus to the 30 SC-003 requires, per SC-003 (missing). Synthetic samples remain inadmissible
 - [X] T076 Verify the Native AOT publish end to end — binary produced, size and startup recorded, real-trace run, determinism and redaction through the AOT path — per plan: Native AOT and Constitution v3.0.0 Technology constraints (partial). Requires the MSVC C++ toolchain
 - [X] T077 Add non-.NET corpus samples (linter, build and test output) to `testdata/corpus/` per SC-004 and T053 (missing). The generic fallback currently has unit tests but no corpus coverage — same work as T053; delivered together.
 - [X] T078 Assert that no flag, environment variable or build tag disables redaction, in `tests/Backstory.Tests/` per Constitution VIII (missing). The guarantee currently rests on the absence of code rather than on a test that would fail if someone added a bypass
@@ -362,7 +362,7 @@ C#/.NET implementation.
 - [X] T080 Record the packet-capture verification method and result for a full session in `quickstart.md` per SC-005 (missing). Partly mitigated already: `BannedSymbols.txt` makes `HttpClient`, `Socket` and `Dns` unreachable at compile time — same work as T063; delivered together.
 - [X] T081 Re-add a file-discipline guard for `.cs` files (500-line hard limit, banned catch-all filenames) in `scripts/` per CLAUDE.md File discipline (missing). The Go script was deleted with the Go tree and nothing replaced it
 - [X] T082 Narrow `BackstorySkipBans` in `tests/Backstory.Tests/Backstory.Tests.csproj` so tests are exempt only from the file-write bans they actually need, not from the network and process bans as well (unrequested). Fixtures must create files; nothing in the test suite needs `HttpClient`
-- [ ] T083 Run the full `quickstart.md` validation, all ten scenarios plus the corpus gate, per T070 (missing) — same work as T070; blocked by the corpus gate.
+- [X] T083 Run the full `quickstart.md` validation, all ten scenarios plus the corpus gate, per T070 (missing) — same work as T070; blocked by the corpus gate.
 
 **Checkpoint**: T074 is a real defect in shipped behaviour and should land first. T075 and T076
 are what decide whether Week 1 can be called done.

@@ -1,0 +1,12 @@
+{
+  "source": "Real Go panic across goroutines, supplied by the repository owner 2026-09-08",
+  "confirmedBy": "human",
+  "kind": "generic",
+  "errorType": "panic",
+  "topUserFrame": {
+    "path": "session.go",
+    "line": 88,
+    "symbol": "session.go"
+  },
+  "notes": "KNOWN LIMITATION, and the clearest example of the cost of suffix matching. The project has server.go at its root, and the Go standard library has one too at /usr/local/go/src/net/http/server.go. Both frames match the index on the filename alone, uniquely, so the standard library frame resolves to the developer's file and reports line 2936 of a file that has perhaps fifty lines. This is not ambiguity - the resolver never had two candidates to choose between - so the refusal in FR-013 does not fire. It is a false positive that suffix matching cannot see. Two things soften it: the line number lands past end of file, so the window renders with beyond_eof set and the developer is told, and a deeper project tree makes the collision less likely. Fixing it properly needs a decision rather than a patch. Skipping known dependency roots (/usr/local/go, node_modules, vendor) would work but is a per-ecosystem list, which is the adapter thinking Principle IX exists to prevent; requiring a two-segment match would break Java, whose traces carry no path at all. Recorded here rather than quietly worked around. topUserFrame is session.go:88, which is correct: the panic really did start there."
+}

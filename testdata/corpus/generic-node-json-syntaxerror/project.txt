@@ -1,0 +1,6 @@
+# bin/www has no file extension, which is ordinary for a Node entry point and is
+# the reason that frame is not extracted at all. See expected.json.
+package.json
+src/config/Loader.js
+src/index.js
+bin/www

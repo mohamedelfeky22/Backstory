@@ -1,0 +1,15 @@
+{
+  "source": "Real Rails ActiveRecord connection failure, supplied by the repository owner 2026-09-08",
+  "confirmedBy": "human",
+  "kind": "generic",
+  "errorType": "ActiveRecord::ConnectionNotEstablished",
+  "topUserFrame": {
+    "path": "app/models/user.rb",
+    "line": 12,
+    "symbol": "user.rb"
+  },
+  "unresolvedReasonCounts": {
+    "not_in_project": 1
+  },
+  "notes": "The header uses Ruby's double-colon namespacing, 'ActiveRecord::ConnectionNotEstablished:', which the exception heuristics correctly ignore because they look for dots. The bundled activerecord gem under vendor/bundle is reported not_in_project while both application files resolve, which is the split that matters: the developer can change user.rb, and cannot change the adapter. The gem path also carries a version number and a doubled /app/app/ prefix from the container layout, and neither disturbs the match."
+}

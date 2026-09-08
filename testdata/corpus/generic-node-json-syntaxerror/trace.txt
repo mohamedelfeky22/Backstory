@@ -1,0 +1,5 @@
+SyntaxError: Unexpected token } in JSON at position 154
+    at JSON.parse (<anonymous>)
+    at ConfigLoader.loadFromFile (/app/src/config/Loader.js:18:24)
+    at Application.boot (/app/src/index.js:9:32)
+    at Object.<anonymous> (/app/bin/www:14:1)

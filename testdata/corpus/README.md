@@ -80,7 +80,10 @@ than a crash or an empty result, and a corpus with no negative cases cannot test
 
 ## Current contents
 
-Twenty-two admissible samples against the thirty SC-003 requires. Seven ecosystems.
+**Thirty admissible samples. SC-003 passes at 100% accuracy.**
+
+Seven ecosystems. Every sample came from a program that genuinely crashed; not one was
+hand-written.
 
 ### Reference language (C# / .NET) — 13
 
@@ -100,42 +103,58 @@ Twenty-two admissible samples against the thirty SC-003 requires. Seven ecosyste
 | `dotnet-ci-github-actions` | CI runner paths; error code in the header |
 | `dotnet-xunit-assert-failure` | Test-runner output; xUnit's own paths must not resolve |
 
-### Generic fallback — 9, across six ecosystems
+### Generic fallback — 17, across six ecosystems
 
 | Sample | Language | What it exercises |
 |---|---|---|
 | `generic-python-keyerror` | Python | `File "path", line N` quoted form |
-| `generic-python-typeerror` | Python | Four frames, all resolving; outermost-first ordering |
+| `generic-python-typeerror` | Python | Four frames, all resolving |
 | `generic-python-syntaxerror` | Python | Relative path, interpreter-internal frames |
+| `generic-python-custom-exception` | Python | Dotted custom exception that mimics a .NET type name |
+| `generic-python-nested-keyerror` | Python | The plain case, kept deliberately |
 | `generic-node-typeerror` | Node | `path:line:col` |
-| `generic-node-undefined` | Node | V8 `at Fn (path:line:col)`; `node:internal/*` never extracted |
-| `generic-java-nullpointer` | Java | **Bare filename, no path.** Classifies as `exception`, falls back to generic |
-| `generic-go-panic` | Go | **Location on its own line** with a `+0x` offset |
-| `generic-ruby-nomethod` | Ruby | ``path:line:in `method'`` — a second colon after the number |
-| `generic-php-pdoexception` | PHP | Both `path:42` and `path(42)` in one trace; duplicates collapse |
+| `generic-node-undefined` | Node | V8 `at Fn (path:line:col)` |
+| `generic-node-pg-econnrefused` | Node | **Everything in a dependency** — nothing should resolve |
+| `generic-node-json-syntaxerror` | Node | Extensionless `bin/www` is not extracted (documented trade) |
+| `generic-java-nullpointer` | Java | Bare filename, no path; classifies as `exception` |
+| `generic-java-caused-by` | Java | `Caused by` chain; root cause resolves but appears last |
+| `generic-go-panic` | Go | Location on its own line with a `+0x` offset |
+| `generic-go-goroutine-panic` | Go | **Filename collision with the standard library** (documented) |
+| `generic-ruby-nomethod` | Ruby | ``path:line:in `method'`` |
+| `generic-ruby-activerecord` | Ruby | `::` namespacing; bundled gem must not resolve |
+| `generic-php-pdoexception` | PHP | Both `path:42` and `path(42)` in one trace |
+| `generic-php-laravel-notfound` | PHP | Backslash namespacing; vendor frames must not resolve |
 
-Every one came from a program that genuinely crashed; none was hand-written.
+## What the corpus found
 
-Six samples have found defects on arrival, which is the entire argument for the
-admissibility rule. Between them they exposed frames dropped for want of a namespace,
-an error code in a header defeating classification, .NET test output never reaching the
-.NET parser, a path running backwards through an opening bracket, a routing rule that
-preferred frame count over usable locations, and the corpus harness carrying its own
-copy of the routing it was meant to be testing. No hand-written trace found any of
-them, because a trace you write is shaped by what you already believe.
+Eight samples exposed a defect on arrival. That is the entire argument for the
+admissibility rule, and it is worth keeping the list where it can be read:
 
-**Still needed: 8 more.** The shapes most worth capturing next:
+- frames dropped for want of a dotted namespace (`lambda_method15`)
+- an error code in a header defeating classification (`NpgsqlException (0x80004005)`)
+- .NET test output never reaching the .NET parser
+- a path running backwards through an opening bracket (`validateUser(AuthManager.java`)
+- a routing rule preferring frame count over usable locations
+- Python tracebacks routed to the .NET parser by a dotted exception name
+- the generic extractor unable to read Python's quoted `File "path", line N`
+- the corpus harness carrying its own copy of the routing it was meant to test
 
-- **Top-level statements** (`Program.<Main>$(String[] args)`), the .NET 6+ default,
-  whose mangled entry point the demangler has never seen.
-- **A .NET Framework 4.8 trace**, where async frames still print as
-  `<M>d__N.MoveNext()`. Modern .NET unwinds them, so that path is unit-tested only.
-- **A trace carrying a secret** — a connection string in an exception message — so
-  redaction is proven end to end on real output rather than in isolation.
-- **A three-deep inner-exception chain**; every sample so far stops at two.
-- **A file that moved after the crash**, producing `file_unreadable` from real use.
-- **An ambiguous bare filename in a JVM trace**, where there is no path at all to
-  disambiguate with. That is the worst case for filename matching and nothing covers it.
+No hand-written trace found any of them, because a trace you write is shaped by what
+you already believe.
+
+## Known limitations, recorded rather than worked around
+
+Two samples document behaviour that is wrong or incomplete, deliberately:
+
+- **`generic-go-goroutine-panic`** — the Go standard library's `server.go` resolves to
+  the project's own `server.go`. Suffix matching had a unique candidate and no way to
+  know better. Not ambiguity, so the FR-013 refusal never fires. Fixing it needs a
+  decision: a per-ecosystem list of dependency roots is the adapter thinking Principle
+  IX forbids, and a two-segment minimum would break Java entirely.
+- **Frame ordering across ecosystems** — Python and Java print outermost-first, Node
+  and .NET innermost-first. The top suspect is therefore the entry point in some
+  ecosystems and the failure site in others. Both orderings are represented so the
+  difference is visible rather than surprising.
 
 ## Naming
 

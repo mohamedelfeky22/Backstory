@@ -1,0 +1,7 @@
+# Deliberately excludes node_modules. Every frame in this trace lives in the pg
+# driver or in Node itself, so the correct answer is that nothing in the
+# developer's own code resolved. A dependency frame at the top of a suspect list
+# would point at code they cannot edit.
+package.json
+src/db.js
+src/index.js

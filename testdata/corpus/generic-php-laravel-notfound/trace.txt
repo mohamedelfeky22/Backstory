@@ -1,0 +1,6 @@
+Symfony\Component\HttpKernel\Exception\NotFoundHttpException: Route not found for URI: /api/v1/missing in /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/RouteCollection.php:43
+Stack trace:
+#0 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(632): Illuminate\Routing\RouteCollection->match()
+#1 /var/www/html/app/Http/Middleware/CheckToken.php(28): Illuminate\Routing\Router->dispatch()
+#2 /var/www/html/public/index.php(50): App\Http\Middleware\CheckToken->handle()
+#3 {main}

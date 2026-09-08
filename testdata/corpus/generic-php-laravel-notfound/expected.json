@@ -1,0 +1,15 @@
+{
+  "source": "Real Laravel NotFoundHttpException, supplied by the repository owner 2026-09-08",
+  "confirmedBy": "human",
+  "kind": "generic",
+  "errorType": "Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException",
+  "topUserFrame": {
+    "path": "app/Http/Middleware/CheckToken.php",
+    "line": 28,
+    "symbol": "CheckToken.php"
+  },
+  "unresolvedReasonCounts": {
+    "not_in_project": 2
+  },
+  "notes": "A framework exception whose first two frames are Laravel's own, deep under vendor/laravel/framework/src/Illuminate/Routing/. They are reported not_in_project, and the first frame the developer can act on - their own middleware at CheckToken.php:28 - is the top suspect. That is the whole point of US2 expressed in another ecosystem: four frames in, two that matter. The header uses backslash namespacing rather than dots, so the exception heuristics leave it alone."
+}

@@ -1,0 +1,4 @@
+# Container paths (/app/...) remapped onto a local checkout.
+workers/billing_worker.py
+workers/__init__.py
+app/exceptions.py

@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "/opt/services/analytics/engine.py", line 210, in calculate_metrics
+    metrics = compute_aggregates(raw_stream)
+  File "/opt/services/analytics/engine.py", line 85, in compute_aggregates
+    val = row['metrics']['active_users']
+KeyError: 'active_users'

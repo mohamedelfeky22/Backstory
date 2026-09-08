@@ -1,0 +1,12 @@
+{
+  "source": "Real CPython traceback from a billing worker, supplied by the repository owner 2026-09-08",
+  "confirmedBy": "human",
+  "kind": "generic",
+  "errorType": "app.exceptions.PaymentGatewayError",
+  "topUserFrame": {
+    "path": "workers/billing_worker.py",
+    "line": 105,
+    "symbol": "billing_worker.py"
+  },
+  "notes": "A custom exception class with a dotted module path, 'app.exceptions.PaymentGatewayError:', which is the first non-.NET header that would otherwise be mistaken for a .NET type name - it has the dotted prefix and ends in Error. The Python traceback header is checked before the exception heuristics precisely so this cannot happen, and this sample is what proves that ordering matters rather than merely looking tidy. Both frames resolve; the raise site at line 58 is the second, because Python orders tracebacks outermost-first."
+}

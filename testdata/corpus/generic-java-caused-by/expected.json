@@ -1,0 +1,15 @@
+{
+  "source": "Real JVM RuntimeException with a Caused by chain, supplied by the repository owner 2026-09-08",
+  "confirmedBy": "human",
+  "kind": "exception",
+  "errorType": "java.lang.RuntimeException",
+  "topUserFrame": {
+    "path": "src/main/java/com/example/batch/OrderBatchJob.java",
+    "line": 45,
+    "symbol": "OrderBatchJob.java"
+  },
+  "unresolvedReasonCounts": {
+    "not_in_project": 4
+  },
+  "notes": "A two-level Java chain: a RuntimeException wrapping an Oracle SQLException. Seven frames, three of them the developer's, with the JDK's Executors and FutureTask and Oracle's T4PreparedStatement correctly reported not_in_project. Worth reading closely, because the top frame is arguably not the most useful one: OrderRepository.java:88 in the Caused by section is where the bad SQL was actually issued, and it resolves - but it appears last, because Java prints the outermost exception first and the root cause beneath it. Same shape as the Python ordering limitation. A developer reading the suspect list top-down meets the symptom before the cause."
+}

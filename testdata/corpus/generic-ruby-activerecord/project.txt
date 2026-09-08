@@ -1,0 +1,5 @@
+# The activerecord frame lives under vendor/bundle and must not resolve: a
+# developer cannot fix a gem.
+Gemfile
+app/models/user.rb
+app/controllers/users_controller.rb

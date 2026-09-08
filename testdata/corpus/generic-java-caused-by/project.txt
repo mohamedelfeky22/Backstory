@@ -1,0 +1,6 @@
+# Oracle JDBC and java.base frames belong to the JDK and the driver, and must not
+# resolve. OrderRepository.java in the "Caused by" section is the real root cause.
+pom.xml
+src/main/java/com/example/batch/OrderBatchJob.java
+src/main/java/com/example/Scheduler.java
+src/main/java/com/example/repository/OrderRepository.java

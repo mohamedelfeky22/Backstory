@@ -1,0 +1,5 @@
+# Laravel's own framework files live under vendor/ and must not resolve. Only
+# CheckToken.php and index.php belong to the developer.
+composer.json
+app/Http/Middleware/CheckToken.php
+public/index.php

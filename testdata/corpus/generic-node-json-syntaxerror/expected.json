@@ -1,0 +1,12 @@
+{
+  "source": "Real Node SyntaxError parsing a configuration file, supplied by the repository owner 2026-09-08",
+  "confirmedBy": "human",
+  "kind": "generic",
+  "errorType": "SyntaxError",
+  "topUserFrame": {
+    "path": "src/config/Loader.js",
+    "line": 18,
+    "symbol": "Loader.js"
+  },
+  "notes": "KNOWN LIMITATION recorded alongside correct behaviour. Two frames resolve, and a third is never extracted: '/app/bin/www:14:1'. Node entry points conventionally have no file extension, and the fallback requires one - a path is recognised by ending in a dot and a short suffix, which is what keeps '127.0.0.1:5432' and 'node:internal/process/promises:289' from being mistaken for locations elsewhere in this same corpus. Relaxing it to catch bin/www would admit those, so the extension requirement is a trade rather than an oversight, and this sample pins which side of it we are on. The 'at JSON.parse (<anonymous>)' frame is correctly ignored too."
+}

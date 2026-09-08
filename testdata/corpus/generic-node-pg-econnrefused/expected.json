@@ -1,0 +1,11 @@
+{
+  "source": "Real Node unhandled promise rejection from the pg driver, supplied by the repository owner 2026-09-08",
+  "confirmedBy": "human",
+  "kind": "generic",
+  "errorType": "Error",
+  "topUserFrame": null,
+  "unresolvedReasonCounts": {
+    "not_in_project": 6
+  },
+  "notes": "Every frame lives in the pg driver under node_modules or in Node itself, so the correct answer is that nothing in the developer's own code resolved - and saying so is the useful outcome. A connection refused at startup genuinely has no user frame; putting a driver file at the top of a suspect list would point at code the developer cannot edit and cannot fix. Note also that 'node:internal/process/promises:289' and the address '127.0.0.1:5432' are never extracted at all: neither carries a file extension, so neither can be mistaken for a location. This is the SC-008 case for the generic fallback."
+}

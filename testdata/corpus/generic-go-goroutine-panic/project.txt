@@ -1,0 +1,7 @@
+# The repository root is /home/user/project, so both files sit at the top level.
+# NOTE: server.go also exists in the Go standard library at
+# /usr/local/go/src/net/http/server.go. With only a bare filename to match on,
+# that frame has nowhere else to go. See expected.json.
+go.mod
+session.go
+server.go
