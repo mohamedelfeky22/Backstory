@@ -34,7 +34,16 @@ internal static class TextRenderer
         var builder = new StringBuilder();
 
         WriteError(builder, result.Error);
-        WriteSuspects(builder, result);
+
+        if (result.Suspects.Count > 0)
+        {
+            WriteRankedSuspects(builder, result);
+        }
+        else
+        {
+            WriteSuspects(builder, result);
+        }
+
         GitEvidenceRenderer.Write(builder, result, now);
         WriteUnresolved(builder, result);
         WriteNotices(builder, result);
@@ -63,6 +72,50 @@ internal static class TextRenderer
         }
 
         builder.AppendLine();
+    }
+
+    /// <summary>
+    /// Ranked suspects, each showing the signals that placed it.
+    /// </summary>
+    /// <remarks>
+    /// The signals are the point, not decoration. "Ranked first because you edited
+    /// this line and haven't committed it" is a claim a developer can immediately
+    /// agree or disagree with; a bare ordering is one they can only accept. Showing
+    /// the weights lets them check the total against the parts by eye.
+    /// </remarks>
+    private static void WriteRankedSuspects(StringBuilder builder, AnalysisResult result)
+    {
+        builder.AppendLine(CultureInfo.InvariantCulture,
+            $"SUSPECTS  {result.ResolvedCount} of {result.Frames.Count} frames resolved into this project");
+        builder.AppendLine();
+
+        var windows = new Dictionary<int, CodeWindow>();
+        foreach (var window in result.Windows)
+        {
+            windows[window.FrameOrdinal] = window;
+        }
+
+        foreach (var suspect in result.Suspects)
+        {
+            builder.AppendLine(CultureInfo.InvariantCulture,
+                $"{suspect.Rank}. {suspect.Symbol}   [score {suspect.Score}]");
+            builder.AppendLine(CultureInfo.InvariantCulture,
+                $"   {suspect.Path}:{suspect.Line}");
+
+            foreach (var signal in suspect.Signals)
+            {
+                builder.AppendLine(CultureInfo.InvariantCulture,
+                    $"   - {signal.Detail} (+{signal.Weight})");
+            }
+
+            if (windows.TryGetValue(suspect.FrameOrdinal, out var codeWindow))
+            {
+                builder.AppendLine();
+                WriteWindow(builder, codeWindow);
+            }
+
+            builder.AppendLine();
+        }
     }
 
     private static void WriteSuspects(StringBuilder builder, AnalysisResult result)

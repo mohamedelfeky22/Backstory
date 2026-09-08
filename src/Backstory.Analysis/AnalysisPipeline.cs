@@ -1,5 +1,6 @@
 using Backstory.Domain;
 using Backstory.Git;
+using Backstory.Ranking;
 using Backstory.Parsing;
 using Backstory.Parsing.Capture;
 using Backstory.Parsing.DotNet;
@@ -43,6 +44,14 @@ public static class AnalysisPipeline
 
         var gitEvidence = GatherGitEvidence(redactor, project.Root, frames, options);
 
+        var suspects = SuspectRanker.Rank(frames, gitEvidence, new RankingContext
+        {
+            Now = options.Now,
+            DependencyLastChangedAt = options.IncludeGit
+                ? DependencyManifest.LastChangedAt(project.Root, project.BuildSystem, options.Now - options.RecencyWindow)
+                : null,
+        });
+
         var notices = new List<CapNotice>(captured.CapsApplied);
         notices.AddRange(sourceNotices);
         if (parsed.Truncated)
@@ -63,6 +72,7 @@ public static class AnalysisPipeline
             Frames = frames,
             Windows = windows,
             GitEvidence = gitEvidence,
+            Suspects = suspects,
             Notices = notices,
             ResolvedCount = CountResolved(frames),
             Redaction = redactor.Report(),

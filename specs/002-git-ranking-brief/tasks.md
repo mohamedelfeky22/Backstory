@@ -127,18 +127,18 @@ it ranks first with the deciding signals shown (quickstart scenario 3).
 
 ### Tests for User Story 2 ⚠️
 
-- [ ] T036 [P] [US2] Test each signal fires exactly when its condition holds and not otherwise, in `tests/Backstory.Tests/SignalTests.cs`
-- [ ] T037 [P] [US2] **Test score equals the sum of its signals for every suspect** — a score exceeding its stated reasons is a confidence value in disguise, which FR-013 forbids — in `tests/Backstory.Tests/RankingTests.cs`
-- [ ] T038 [P] [US2] Test ordering: line-level beats file-level beats mere membership; ties break by frame ordinal and are stable across runs, in `tests/Backstory.Tests/RankingTests.cs`
-- [ ] T039 [P] [US2] Test a suspect with no signals is still listed (FR-014), in `tests/Backstory.Tests/RankingTests.cs`
+- [X] T036 [P] [US2] Test each signal fires exactly when its condition holds and not otherwise, in `tests/Backstory.Tests/SignalTests.cs`
+- [X] T037 [P] [US2] **Test score equals the sum of its signals for every suspect** — a score exceeding its stated reasons is a confidence value in disguise, which FR-013 forbids — in `tests/Backstory.Tests/RankingTests.cs`
+- [X] T038 [P] [US2] Test ordering: line-level beats file-level beats mere membership; ties break by frame ordinal and are stable across runs, in `tests/Backstory.Tests/RankingTests.cs`
+- [X] T039 [P] [US2] Test a suspect with no signals is still listed (FR-014), in `tests/Backstory.Tests/RankingTests.cs`
 
 ### Implementation for User Story 2
 
-- [ ] T040 [P] [US2] Evaluate the six signals against a resolved frame, its Git evidence and the supplied clock, in `src/Backstory.Ranking/SignalEvaluator.cs`
-- [ ] T041 [US2] Write the human sentence for each signal — "you edited this line 6 minutes ago and haven't committed it" — in `src/Backstory.Ranking/SignalDescriptions.cs`
-- [ ] T042 [US2] Score and rank suspects, breaking ties by ordinal, in `src/Backstory.Ranking/SuspectRanker.cs`
-- [ ] T043 [US2] Add the ranking stage to the pipeline after Git evidence, in `src/Backstory.Analysis/AnalysisPipeline.cs`
-- [ ] T044 [US2] Render ranked suspects with their signals as labelled chips per Build Spec 7.3, in `src/Backstory.Cli/TextRenderer.cs`
+- [X] T040 [P] [US2] Evaluate the six signals against a resolved frame, its Git evidence and the supplied clock, in `src/Backstory.Ranking/SignalEvaluator.cs`
+- [X] T041 [US2] Write the human sentence for each signal — "you changed this line and have not committed it" — in `src/Backstory.Ranking/SignalEvaluator.cs`. **Deviation**: the plan named a separate `SignalDescriptions.cs`; the sentences live beside the conditions that produce them instead, because separating a signal's rule from its explanation is how the two drift apart
+- [X] T042 [US2] Score and rank suspects, breaking ties by ordinal, in `src/Backstory.Ranking/SuspectRanker.cs`
+- [X] T043 [US2] Add the ranking stage to the pipeline after Git evidence, in `src/Backstory.Analysis/AnalysisPipeline.cs`
+- [X] T044 [US2] Render ranked suspects with their signals as labelled chips per Build Spec 7.3, in `src/Backstory.Cli/TextRenderer.cs`
 
 **Checkpoint**: the ranking is an argument the developer can agree or disagree with, not a verdict.
 

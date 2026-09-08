@@ -35,6 +35,10 @@ public sealed record AnalysisResult
     [JsonPropertyName("git_evidence")]
     public IReadOnlyList<GitEvidence> GitEvidence { get; init; } = [];
 
+    /// <summary>Resolved frames, ranked, each carrying the signals that placed it.</summary>
+    [JsonPropertyName("suspects")]
+    public IReadOnlyList<Suspect> Suspects { get; init; } = [];
+
     [JsonPropertyName("redaction")]
     public required RedactionReport Redaction { get; init; }
 
@@ -66,8 +70,22 @@ public sealed record AnalysisResult
             }
         }
 
-        return resolved == ResolvedCount
-            ? null
-            : "resolved_count disagrees with the frames it counts";
+        if (resolved != ResolvedCount)
+        {
+            return "resolved_count disagrees with the frames it counts";
+        }
+
+        // Principle VII, checked on the way out: no suspect may carry a score its
+        // stated signals do not account for.
+        foreach (var suspect in Suspects)
+        {
+            var problem = suspect.Validate();
+            if (problem is not null)
+            {
+                return problem;
+            }
+        }
+
+        return null;
     }
 }
