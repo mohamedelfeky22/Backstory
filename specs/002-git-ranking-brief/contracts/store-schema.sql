@@ -4,6 +4,11 @@
 -- populate. Creating the table Week 4 needs costs almost nothing now and avoids a
 -- migration against a store that will by then hold a developer's own history.
 --
+-- That reasoning held for Week 4 and not for Week 3: last_used_at below arrived by
+-- migration, because nothing before FR-003 needed to know when a project was last
+-- CHOSEN as opposed to last analysed in. StoreSchema.AddLastUsedAt adds it to a store
+-- written before it existed.
+--
 -- Section 10 requires the file be inspectable with any SQLite client, so the schema
 -- is kept plain: no triggers, no views, no extensions.
 
@@ -18,8 +23,15 @@ CREATE TABLE IF NOT EXISTS projects (
     build_system      TEXT,
     git_remote        TEXT,
     agent_profile_json TEXT,                  -- Week 4
-    created_at        TEXT NOT NULL           -- ISO 8601 UTC
+    created_at        TEXT NOT NULL,          -- ISO 8601 UTC
+    last_used_at      TEXT                    -- Week 3; null on rows written before it
 );
+
+-- last_used_at is written when a project is chosen and when a case is recorded, and it
+-- is what "reopen on the last project" reads. Ordering derived it from the newest case
+-- until Week 3, which could not answer for a project a developer had chosen and not yet
+-- pasted into -- ListProjects still coalesces onto that derived value so a store from
+-- Week 2, whose rows carry no timestamp here, keeps the order it already had.
 
 CREATE TABLE IF NOT EXISTS cases (
     id            INTEGER PRIMARY KEY,
