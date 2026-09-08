@@ -301,3 +301,29 @@ artifact that asks for it. Ordered by severity.
 convergence tasks: T064 needs a packet capture, T068 needs Scenario 5 completed in a browser, and
 T069 is the Week 3 checkpoint — a working day of real failures, which no implementation pass can
 produce.
+
+
+---
+
+## Phase 10: Convergence
+
+Appended by `/speckit-converge` on 2026-09-08, after the Phase 9 implement pass. All three findings
+are documentation trailing the schema change that closed T071 — the column is right, the artifacts
+describing it are stale.
+
+- [ ] T078 Add `last_used_at TEXT` to `specs/002-git-ranking-brief/contracts/store-schema.sql`, which no longer matches `StoreSchema.Ddl` — CLAUDE.md's rule that a field added to a document means editing its schema file in the same change was not honoured for the store per 002 contracts/store-schema.sql (contradicts)
+- [ ] T079 Reconcile `data-model.md` with the shipped schema: "adds no persistent entity and changes no table" is the headline of that document and is now false, because FR-003 needed a project remembered at the moment it was chosen and `MAX(cases.created_at)` cannot answer for a project nothing has been analysed in per 003 data-model.md (contradicts)
+- [ ] T080 [P] Align `FindCase(projectRoot, caseId)` in the data model with the implemented `FindCaseInput(projectRoot, caseId)` — same scoping and same purpose, different name per 003 data-model.md (partial)
+
+### Still open from earlier phases
+
+**T064**, **T068** and **T069** remain unmet and are not restated. T064 needs a packet capture, T068
+needs Scenario 5 completed in a browser, and T069 is the Week 3 checkpoint — a working day of real
+failures, which no implementation pass can produce.
+
+### What closed
+
+T070–T077 are done and covered: 463 tests, up 20 from the Phase 8 total. `ProjectMemoryTests` holds
+the FR-003 behaviour including the migration of a store written before the column existed, and
+`RenderNoticeTests` now asserts that every surface showing captured text renders a redaction as a
+chip — source and diffs were the two that did not.
