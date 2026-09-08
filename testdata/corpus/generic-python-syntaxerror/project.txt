@@ -1,0 +1,7 @@
+# Synthetic project tree standing in for the real checkout.
+app.py
+src/service.py
+src/bad.py
+index.js
+lib/order.js
+package.json

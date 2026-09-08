@@ -1,0 +1,12 @@
+{
+  "source": "Real CPython py_compile failure, captured 2026-09-07 from a file with a genuine syntax error",
+  "confirmedBy": "human",
+  "kind": "generic",
+  "errorType": "SyntaxError",
+  "topUserFrame": {
+    "path": "src/bad.py",
+    "line": 1,
+    "symbol": "bad.py"
+  },
+  "notes": "Build-style output rather than a runtime trace. Carries a relative path (src/bad.py) and interpreter-internal <frozen importlib...> frames that must not resolve. The relative path is the point: it has no drive prefix and no leading slash, so it exercises suffix matching from the other end."
+}

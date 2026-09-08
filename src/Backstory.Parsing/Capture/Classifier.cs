@@ -36,6 +36,24 @@ internal static partial class Classifier
     [GeneratedRegex(@"^.*\(\d+,\d+\):\s*(?:error|warning)\s+\w+\d+\s*:", RegexOptions.Multiline)]
     private static partial Regex BuildDiagnostic();
 
+    /// <summary>The header CPython prints above every traceback.</summary>
+    /// <remarks>
+    /// Checked before the exception heuristics because a Python traceback satisfies
+    /// both of them by accident. A dotted exception name such as
+    /// py_compile.PyCompileError is indistinguishable from System.NullReferenceException
+    /// to <see cref="ExceptionHeader"/>, and 'File "src/bad.py", line 1' is
+    /// indistinguishable from a frame to <see cref="ExceptionFrame"/>. A real captured
+    /// traceback was routed to the .NET parser and yielded one useless frame instead of
+    /// three good ones.
+    /// <para>
+    /// This is a classification heuristic, not an adapter. Dispatch remains a plain
+    /// switch over two concrete parsers (FR-018, Principle IX); this only stops output
+    /// the .NET parser cannot read from being handed to it.
+    /// </para>
+    /// </remarks>
+    [GeneratedRegex(@"^\s*Traceback \(most recent call last\):", RegexOptions.Multiline)]
+    private static partial Regex PythonTraceback();
+
     /// <summary>
     /// Order matters: an exception thrown during a test run is still an exception,
     /// and resolving its frames is more useful than knowing a test failed. So the
@@ -44,6 +62,14 @@ internal static partial class Classifier
     /// </summary>
     internal static CaptureKind Classify(string cleaned)
     {
+        // Exception means specifically "reference-language output the .NET parser can
+        // read in full". Anything else belongs to the generic fallback, which handles
+        // it well.
+        if (PythonTraceback().IsMatch(cleaned))
+        {
+            return CaptureKind.Generic;
+        }
+
         if (ExceptionHeader().IsMatch(cleaned) && ExceptionFrame().IsMatch(cleaned))
         {
             return CaptureKind.Exception;

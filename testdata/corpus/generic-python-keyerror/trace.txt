@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "C:\Users\E14\AppData\Local\Temp\claude\D--FEKY-Projects-Backstory\1a1c8e1b-09a3-4738-b563-ceb2777c8222\scratchpad\gen2\app.py", line 4, in <module>
+    main()
+  File "C:\Users\E14\AppData\Local\Temp\claude\D--FEKY-Projects-Backstory\1a1c8e1b-09a3-4738-b563-ceb2777c8222\scratchpad\gen2\src\service.py", line 6, in main
+    return lookup({"city": "Cairo"})
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\E14\AppData\Local\Temp\claude\D--FEKY-Projects-Backstory\1a1c8e1b-09a3-4738-b563-ceb2777c8222\scratchpad\gen2\src\service.py", line 3, in lookup
+    return data["postcode"]
+           ~~~~^^^^^^^^^^^^
+KeyError: 'postcode'

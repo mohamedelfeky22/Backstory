@@ -1,0 +1,12 @@
+{
+  "source": "Real Node v22.13 stack trace, captured 2026-09-07 from a program that genuinely threw TypeError",
+  "confirmedBy": "human",
+  "kind": "generic",
+  "errorType": "TypeError",
+  "topUserFrame": {
+    "path": "lib/order.js",
+    "line": 2,
+    "symbol": "order.js"
+  },
+  "notes": "Node orders frames innermost-first, like .NET, so the first resolved frame is the failure site. Also exercises the node:internal/* frames, which must not resolve into the project."
+}

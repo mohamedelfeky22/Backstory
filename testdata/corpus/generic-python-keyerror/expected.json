@@ -1,0 +1,12 @@
+{
+  "source": "Real CPython 3.12 traceback, captured 2026-09-07 from a program that genuinely raised KeyError",
+  "confirmedBy": "human",
+  "kind": "generic",
+  "errorType": "KeyError",
+  "topUserFrame": {
+    "path": "app.py",
+    "line": 4,
+    "symbol": "app.py"
+  },
+  "notes": "KNOWN LIMITATION, deliberately encoded. Python orders tracebacks outermost-first, the opposite of .NET, so the first resolved frame is the entry point (app.py:4) rather than the failure site (src/service.py:3). SC-004 only requires that some reference resolves, which it does, so this expectation records true current behaviour rather than a wish. The ordering gap is tracked separately - it needs a decision, not a quiet fix."
+}

@@ -78,6 +78,34 @@ Set `topUserFrame` to `null` for a sample where the correct answer is *nothing r
 framework-only trace, for instance. Those samples matter: SC-008 requires a clear exit-1 rather
 than a crash or an empty result, and a corpus with no negative cases cannot test that.
 
+## Current contents
+
+Nine admissible samples against the thirty SC-003 requires.
+
+| Sample | Language | What it exercises |
+|---|---|---|
+| `dotnet-sync-nullref` | C# | Plain synchronous throw, full location info |
+| `dotnet-async-await` | C# | Async method (.NET 10 unwinds the state machine) |
+| `dotnet-lambda-closure` | C# | `<>c__DisplayClass` closure frame |
+| `dotnet-local-function` | C# | `g__inner|N_M` local function frame |
+| `dotnet-inner-exception` | C# | `--->` inner-exception chain |
+| `framework-only` | C# | Nothing should resolve (SC-008 negative case) |
+| `generic-python-keyerror` | Python | `File "path", line N` quoted form |
+| `generic-python-syntaxerror` | Python | Relative path, interpreter-internal frames |
+| `generic-node-typeerror` | Node | `path:line:col`, `node:internal/*` frames |
+
+Every one came from a program that genuinely crashed; none was hand-written.
+
+**Still needed: 21 more.** The gap is not sample count for its own sake — it is the
+shapes these nine cannot cover, all of which need traces from a real codebase:
+
+- traces recorded on a **CI build agent**, so build-path remapping is proven against real
+  agent paths rather than a constructed one
+- **deep framework stacks** (ASP.NET, EF) where two frames matter out of forty
+- **genuine filename ambiguity**, a solution with three `Program.cs` files, so the
+  tie-refusal is exercised outside a unit test
+- a **release build without debug symbols**, so `no_file_info` is seen in the wild
+
 ## Naming
 
 Describe the failure, not the file: `nullref-orderservice`, `ci-buildpath`, `async-movenext`,

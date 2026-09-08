@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Linq;
 using System.Text.RegularExpressions;
 using Backstory.Domain;
 
@@ -26,6 +27,24 @@ public static partial class PathLineExtractor
     private static partial Regex PathLine();
 
     /// <summary>
+    /// Finds the quoted form Python uses: File "path", line 12.
+    /// </summary>
+    /// <remarks>
+    /// A second shape, not a second parser. The path is quoted and the line number
+    /// follows a keyword rather than a colon, so <see cref="PathLine"/> cannot see it
+    /// -- a real Python traceback resolved nothing at all before this existed, which
+    /// is a poor showing for the language most likely to be pasted after C#.
+    /// <para>
+    /// The keywords are matched literally because Python does not localise
+    /// tracebacks. Adding a shape to the concrete fallback is not an adapter: there
+    /// is still no interface, no registry and no plugin table (FR-018, Principle IX).
+    /// Shapes are added only when a real sample proves one is missing.
+    /// </para>
+    /// </remarks>
+    [GeneratedRegex("""File\s+"([^"]+)",\s*line\s+(\d+)""")]
+    private static partial Regex QuotedFileLine();
+
+    /// <summary>
     /// Extracts references. Duplicates are collapsed: build output repeats the same
     /// location on many lines, and twenty identical frames would bury the answer
     /// rather than reveal it.
@@ -38,7 +57,11 @@ public static partial class PathLineExtractor
 
         foreach (var line in cleaned.Split('\n'))
         {
-            foreach (Match match in PathLine().Matches(line))
+            // The quoted form is tried first: a Python traceback line also contains a
+            // bare "path.py", and matching that instead would capture the wrong span.
+            var matches = QuotedFileLine().Matches(line).Concat(PathLine().Matches(line));
+
+            foreach (var match in matches)
             {
                 if (frames.Count >= Limits.FrameCount)
                 {

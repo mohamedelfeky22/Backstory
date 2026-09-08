@@ -92,17 +92,53 @@ machinery exists behind this — a plain fallback path (FR-018).
 
 Constitutional. Principle III permits no request at all.
 
+Three independent checks, because no single one is conclusive on its own.
+
+**1. Compile time (strongest).** `BannedSymbols.txt` bans `HttpClient`, `HttpMessageHandler`,
+`Socket`, `TcpClient`, `WebClient`, `WebRequest` and `Dns`, promoted to build errors via
+`WarningsAsErrors`. A network call does not fail review — it fails the build.
+
+```bash
+grep -c 'System.Net' BannedSymbols.txt      # the ban list
+grep -rn 'HttpClient\|System\.Net' src/     # expect no matches in source
+```
+
+**2. Runtime connection table** (Windows; no admin required):
+
+```powershell
+$p = Start-Process -FilePath $BST -ArgumentList @("analyze","--input","trace.txt","--project",".") `
+                   -PassThru -NoNewWindow
+$owned = @()
+while (-not $p.HasExited) {
+    $owned += Get-NetTCPConnection -OwningProcess $p.Id -ErrorAction SilentlyContinue
+    Start-Sleep -Milliseconds 20
+}
+$owned.Count                                              # expect 0
+(Get-NetUDPEndpoint -OwningProcess $p.Id -EA SilentlyContinue).Count   # expect 0
+```
+
+**3. Packet capture** (needs admin, and npcap on Windows):
+
 ```bash
 # Linux/macOS
-sudo tcpdump -i any -w /tmp/backstory.pcap &
+sudo tcpdump -i any -w backstory.pcap &
 $BST analyze --input trace.txt --project .
-sudo pkill tcpdump && tcpdump -r /tmp/backstory.pcap | wc -l   # expect 0
-
-# Windows: run under Wireshark filtered to the process, or
-Get-NetTCPConnection -OwningProcess (Get-Process backstory).Id   # expect nothing
+sudo pkill tcpdump && tcpdump -r backstory.pcap | wc -l   # expect 0
 ```
 
 **Expect**: zero packets attributable to the process.
+
+### Result, 2026-09-08
+
+Checks 1 and 2 pass on the Native AOT binary: **0 TCP connections and 0 UDP endpoints**
+owned by the process across its lifetime, and no network API appears anywhere in `src/`.
+
+Check 3 was not run — it needs administrator rights this environment does not have. Note
+what check 2 can and cannot show: it samples the connection table every 20 ms, so a
+connection opened and closed entirely between two samples would be missed. That gap is
+what makes the compile-time ban the load-bearing guarantee rather than the observation —
+the code cannot reach a socket API, so there is nothing to observe. Run check 3 on a
+machine with admin rights before release to close the argument completely.
 
 ## Scenario 6 — No writes (SC-006)
 
