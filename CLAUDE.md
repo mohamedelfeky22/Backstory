@@ -119,6 +119,13 @@ second language and a sidecar. **Not Kestrel** — measured, and it cost 7.3 MB 
 buy routing and dependency injection for eight local endpoints with one user. Desktop app and CLI
 ship as **one binary** sharing one core.
 
+"One binary" is a claim about the product, not the file count: `e_sqlite3.dll` ships beside
+`backstory.exe` because `SQLitePCLRaw` provides no static library and linking SQLite would
+mean a C toolchain. Two files, 8.5 MB, no runtime install. A copy of the exe on its own
+still analyses — the store reports `memory_unavailable` rather than crashing — and
+`PACKAGING.md` has the whole picture, including why an unsigned binary trips SmartScreen
+and what that costs to fix.
+
 **Backstory does not open a browser.** It prints its URL and the developer clicks it. Launching one
 is starting a process, and Principle VI names the only executions permitted. That costs a click and
 keeps the rule intact; changing it needs an amendment, not a delivery-layer convenience.

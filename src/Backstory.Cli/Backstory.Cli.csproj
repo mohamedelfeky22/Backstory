@@ -23,6 +23,60 @@
 
     <!-- Trim aggressively; the analysis path uses no reflection. -->
     <TrimMode>full</TrimMode>
+
+    <!--
+      The manifest is stated rather than inherited: asInvoker so Windows never prompts
+      for elevation, and longPathAware because Backstory reads paths a stack trace handed
+      it, in repositories it did not create, where 260 characters is not a limit anyone
+      respected.
+    -->
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+
+    <!--
+      What Windows shows about this file: in its properties, in a SmartScreen prompt, and
+      in Task Manager. An executable with a blank publisher and no version is a file a
+      cautious person deletes, and this costs nothing.
+
+      It is not a substitute for a signature. SmartScreen reputation comes from an
+      Authenticode certificate and nothing else - see PACKAGING.md.
+    -->
+    <Version>0.3.0</Version>
+    <FileVersion>0.3.0.0</FileVersion>
+    <AssemblyVersion>0.3.0.0</AssemblyVersion>
+    <Product>Backstory</Product>
+    <AssemblyTitle>Backstory</AssemblyTitle>
+    <Description>Reads a crash and tells your agent what happened. Local only.</Description>
+    <Company>Mohamed EL FEKY</Company>
+    <Copyright>Copyright (c) 2026 Mohamed EL FEKY</Copyright>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <!--
+      Debug symbols are not part of what a user downloads. backstory.pdb is 30 MB against
+      a 6 MB executable - five sixths of the download, for a file that helps nobody who
+      is not debugging the compiler - and the managed PDBs beside it carry the absolute
+      source paths of the machine that built them.
+
+      Native AOT stack traces carry no line numbers whether or not these ship, so this
+      costs the diagnosability it appears to.
+    -->
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <AllowedReferenceRelatedFileExtensions>none</AllowedReferenceRelatedFileExtensions>
+
+    <!--
+      StripSymbols above moves the native symbols out of the executable, which is the
+      right trade for size; this stops the resulting backstory.pdb being copied next to
+      it, which is the wrong file to ship. 30 MB against a 6 MB binary, useful only to
+      somebody debugging the compiler, and five sixths of what a user would download.
+
+      The property is the SDK's own: _CopyAotSymbols in
+      Microsoft.NETCore.Native.Publish.targets is conditioned on it. Deleting the file
+      afterwards was the first attempt and was wrong - that target runs after Publish, so
+      a fresh publish wrote the symbols back after the delete and only a second publish
+      looked clean.
+    -->
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
   </PropertyGroup>
 
   <ItemGroup>

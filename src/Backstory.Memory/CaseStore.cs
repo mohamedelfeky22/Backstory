@@ -65,6 +65,25 @@ public sealed class CaseStore : IDisposable
             _connection = null;
             Unavailable = ex.Message;
         }
+        catch (Exception ex) when (ex is TypeInitializationException or DllNotFoundException or BadImageFormatException)
+        {
+            // SQLite is a native library, and under Native AOT it is a file beside the
+            // executable rather than something the runtime carries. A developer who
+            // copied backstory.exe on its own — which the documentation invited, by
+            // calling this one binary — lands here.
+            //
+            // Losing history is not a reason to withhold an analysis: the frames, the
+            // source, the Git evidence and the ranking are all computed without the
+            // store, and the pipeline already reports MemoryUnavailable to whoever asked.
+            // Before this catch existed the exception escaped the constructor and the
+            // product that exists to read stack traces printed one of its own, with an
+            // exit code of 127 and nothing analysed.
+            _connection?.Dispose();
+            _connection = null;
+
+            Unavailable = "the SQLite library could not be loaded, so nothing was "
+                + "remembered from this run. Keep e_sqlite3.dll beside backstory.exe.";
+        }
 
         History = new CaseHistory(_connection);
     }

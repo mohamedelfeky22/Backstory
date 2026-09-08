@@ -33,6 +33,12 @@ public sealed class LocalHost : IDisposable
     private const int FirstPort = 7717;
     private const int PortsToTry = 10;
 
+    /// <summary>ERROR_ALREADY_EXISTS: the prefix conflicts with an existing registration.</summary>
+    private const int PortInUse = 183;
+
+    /// <summary>ERROR_ACCESS_DENIED: http.sys will not grant this prefix to this user.</summary>
+    private const int AccessDenied = 5;
+
     private readonly HttpListener _listener;
     private readonly CancellationTokenSource _stopping = new();
 
@@ -63,6 +69,8 @@ public sealed class LocalHost : IDisposable
     {
         Lifetime = lifetime ?? new HostLifetime();
 
+        string? lastRefusal = null;
+
         for (var offset = 0; offset < PortsToTry; offset++)
         {
             var port = FirstPort + offset;
@@ -81,9 +89,35 @@ public sealed class LocalHost : IDisposable
                 listener.Prefixes.Add(prefix);
                 listener.Start();
             }
+            catch (HttpListenerException taken) when (taken.ErrorCode == PortInUse)
+            {
+                // Genuinely occupied. Try the next.
+                listener.Close();
+                continue;
+            }
+            catch (HttpListenerException refused) when (refused.ErrorCode == AccessDenied)
+            {
+                // Not a busy port, and trying nine more would report the wrong cause.
+                //
+                // http.sys grants a standard user the right to listen on a specific
+                // address literal; a wildcard prefix needs an administrator or a urlacl
+                // reservation. Backstory binds 127.0.0.1 precisely so this cannot happen
+                // — the loopback binding of Principle III is also what keeps the product
+                // out of the elevation business — so arriving here means the prefix has
+                // been changed, or something on the machine is denying it.
+                listener.Close();
+
+                throw new LocalHostException(
+                    $"Windows refused to let Backstory listen on {prefix}. That is not a busy "
+                    + "port: it means this address needs a reservation or administrator rights. "
+                    + "Backstory does not need either on a normal machine, so something has "
+                    + "changed the address it binds.");
+            }
             catch (Exception ex) when (ex is HttpListenerException or ObjectDisposedException)
             {
-                // Taken, or refused by the operating system. Try the next.
+                // Anything else the operating system says about this port. Try the next,
+                // and let the exhausted message below carry the last reason.
+                lastRefusal = ex.Message;
                 listener.Close();
                 continue;
             }
@@ -97,7 +131,8 @@ public sealed class LocalHost : IDisposable
 
         throw new LocalHostException(
             $"no free port between {FirstPort} and {FirstPort + PortsToTry - 1}. "
-            + "Another copy of Backstory may already be running.");
+            + "Another copy of Backstory may already be running."
+            + (lastRefusal is null ? string.Empty : $" The last attempt said: {lastRefusal}"));
     }
 
     /// <summary>
