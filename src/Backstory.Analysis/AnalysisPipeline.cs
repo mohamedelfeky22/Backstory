@@ -101,7 +101,10 @@ public static class AnalysisPipeline
             Redaction = redactor.Report(),
         };
 
-        return available
+        // Recalled above whenever the store is open; recorded only when this analysis is
+        // one the developer actually performed. A brief composed for an analysis already
+        // on screen reads history and writes nothing.
+        return available && options.RecordCase
             ? RecordCase(store!, redactor, captured, parsed, signature, options, result)
             : result;
     }

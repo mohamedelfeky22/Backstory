@@ -59,6 +59,17 @@ public static class GitCommand
         "blame",
         "log",
         "diff",
+
+        // Week 4. `status --porcelain` answers what `diff` structurally cannot: a file
+        // the agent CREATED has nothing to diff against, so an untracked path is
+        // invisible to every other query on this list — and FR-025 says every changed
+        // file appears in the solution. Read-only, and Principle VI permits read-only
+        // Git queries without naming a number.
+        //
+        // Added deliberately rather than quietly: CLAUDE.md and feature 002's CLI
+        // contract both said "four", and both were edited in the same change. The
+        // narrower alternative, `ls-files --others`, is a sixth subcommand doing less.
+        "status",
     };
 
     /// <summary>

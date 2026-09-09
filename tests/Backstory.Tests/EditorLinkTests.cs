@@ -153,15 +153,23 @@ public sealed class EditorLinkTests
         Assert.DoesNotContain("ambiguous", roots, StringComparison.Ordinal);
     }
 
-    /// <summary>Principle VI: the host still launches nothing.</summary>
+    /// <summary>Principle VI: the host launches nothing of its own.</summary>
     /// <remarks>
     /// The whole justification for the editor link is that the browser and the operating
-    /// system do the launching. A <c>Process</c> in the host would make that false, and
-    /// the ban lists already forbid it everywhere but <c>Backstory.Git</c> — this says why
-    /// it matters here, where the temptation ("just shell out to code.exe") is nearest.
+    /// system do the launching. The temptation this guards against — "just shell out to
+    /// code.exe" — is nearest here.
+    /// <para>
+    /// <b>Re-aimed in Week 4, because its premise changed.</b> The host now does cause one
+    /// process to start: the configured agent, which is the execution Principle V names.
+    /// So the assertion is no longer "nothing starts" but the sharper thing that is still
+    /// true — the interface never touches <c>System.Diagnostics</c> itself, and the single
+    /// way it can cause an execution is by asking <c>Backstory.Agent</c> to run the profile
+    /// the developer configured. A direct spawn here would still be a build error under
+    /// <c>BannedSymbols.Ui.txt</c>; this says why that matters at this particular spot.
+    /// </para>
     /// </remarks>
     [Fact]
-    public void TheHostStillStartsNoProcess()
+    public void TheHostStartsNothingOfItsOwn()
     {
         var ui = Directory.EnumerateFiles(
             Path.Combine(TestPaths.RepositoryRoot, "src", "Backstory.Ui"), "*.cs", SearchOption.AllDirectories);
@@ -170,9 +178,18 @@ public sealed class EditorLinkTests
         {
             var source = File.ReadAllText(file);
 
-            Assert.False(source.Contains("Process.Start", StringComparison.Ordinal),
-                $"{Path.GetFileName(file)} starts a process. The editor link works because the "
-                + "browser launches the editor and Backstory does not.");
+            Assert.False(source.Contains("System.Diagnostics", StringComparison.Ordinal),
+                $"{Path.GetFileName(file)} reaches for the process API. The interface asks "
+                + "Backstory.Agent to run the configured profile; it starts nothing itself.");
+
+            // The one permitted execution is the configured agent, and it is reached
+            // through exactly one call. Anything else launching from the host — an editor,
+            // a browser, a build — is the thing Principle VI rules out.
+            foreach (var line in source.Split('\n').Where(l => l.Contains("Process.Start", StringComparison.Ordinal)))
+            {
+                Assert.True(line.Contains("AgentProcess.Start", StringComparison.Ordinal),
+                    $"{Path.GetFileName(file)} starts something other than the configured agent: {line.Trim()}");
+            }
         }
     }
 

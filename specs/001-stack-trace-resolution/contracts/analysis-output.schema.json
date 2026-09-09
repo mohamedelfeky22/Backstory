@@ -411,7 +411,12 @@
             "string",
             "null"
           ],
-          "description": "Null until agent runs supply a diff and an explanation."
+          "description": "What the agent said it did the last time this error was solved here, in its own words. Captured text: quoted, never treated as instruction. Null when the error has been seen but never solved, or when the run that solved it said nothing."
+        },
+        "changed_files": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Files that run changed, read back from the diff it recorded - which was itself read from the working tree rather than claimed by the agent. A file the agent CREATED does not appear: an untracked file has no diff to parse. Under-reporting is the safe direction to be wrong in."
         }
       }
     },

@@ -50,6 +50,18 @@ internal sealed record CommandLineOptions
     /// <summary>Serve the local interface instead of analysing one paste.</summary>
     internal bool Serve { get; init; }
 
+    /// <summary>
+    /// The developer's own command, when they wrapped one: `bst dotnet test`.
+    /// </summary>
+    /// <remarks>
+    /// Empty for every other invocation. The first element is the program and the rest are
+    /// its arguments, exactly as typed — Backstory adds nothing, and FR-044 makes that a
+    /// requirement rather than a courtesy.
+    /// </remarks>
+    internal IReadOnlyList<string> WrappedCommand { get; init; } = [];
+
+    internal bool IsWrapping => WrappedCommand.Count > 0;
+
     internal string? Error { get; init; }
 
     /// <summary>Turns the command surface into the analysis request it describes.</summary>
@@ -185,7 +197,22 @@ internal sealed record CommandLineOptions
                 case "-h":
                     return options with { Error = "showing usage" };
 
+                // Everything from here is the developer's command, not Backstory's. It is
+                // taken verbatim — including anything that looks like one of the flags
+                // above, because `bst dotnet test --json` means dotnet's --json.
+                case "--":
+                    return options with { WrappedCommand = args[(i + 1)..] };
+
                 default:
+                    // A leading token that is not a flag and not a known verb is the
+                    // command the developer wants wrapped: `bst dotnet test`. An unknown
+                    // *option* is still an error, because a mistyped --projekt should say
+                    // so rather than being run as a program.
+                    if (i == 0 && !args[i].StartsWith('-'))
+                    {
+                        return options with { WrappedCommand = args };
+                    }
+
                     return options with { Error = $"unknown option {args[i]}" };
             }
         }

@@ -76,6 +76,17 @@ function header(result) {
   return head;
 }
 
+/**
+ * This happened before, and here is what fixed it.
+ *
+ * Rendered above the suspects, which is to say before the agent is offered — AC-12's
+ * whole point is that a developer sees the prior resolution rather than paying an agent
+ * to rediscover it.
+ *
+ * An unsolved prior is never dressed as a resolution (FR-037): it says the error has been
+ * seen and nothing more, because "we have met this before and never fixed it" is a
+ * different and much weaker statement than "this is what fixed it".
+ */
 function prior(occurrence) {
   const note = box("section", "prior");
   const solved = occurrence.status === "solved";
@@ -85,6 +96,31 @@ function prior(occurrence) {
     + (occurrence.occurrence_count === 1 ? "" : "s")
     + ", first on " + (occurrence.first_seen_at || "").slice(0, 10)
     + (solved ? ", and marked solved." : ".")));
+
+  if (!solved) return note;
+
+  const changed = occurrence.changed_files || [];
+
+  if (changed.length > 0) {
+    note.appendChild(el("p", "prior-heading", "What changed when it was fixed"));
+
+    const list = box("ul", "prior-files");
+    for (const path of changed) {
+      // A path out of a stack trace or a diff is captured text like any other.
+      list.appendChild(box("li", null, withRedactionChips(path, "prior-path")));
+    }
+    note.appendChild(list);
+  }
+
+  if (occurrence.resolution) {
+    note.appendChild(el("p", "prior-heading", "What the agent said"));
+
+    // The previous agent's own words, quoted. Never summarised, and never markup.
+    note.appendChild(withRedactionChips(occurrence.resolution, "prior-resolution"));
+  } else if (changed.length === 0) {
+    note.appendChild(el("p", "muted",
+      "No record was kept of what fixed it — the case was marked solved before any run finished."));
+  }
 
   return note;
 }

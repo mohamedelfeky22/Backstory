@@ -13,12 +13,21 @@
     permits read-only Git queries by name, and forbids writing to the user's SOURCE
     files rather than to Backstory's own directory.
 
-      (default)              full ban list. Eight of eleven projects.
-      BackstoryGitProject    may start a process. Backstory.Git only.
-      BackstoryWriterProject may write files. Backstory.Memory only.
-      BackstoryCliProject    may write files and read the clock. Backstory.Cli only.
-      BackstoryUiProject     may listen on loopback and read the clock. Backstory.Ui only.
-      BackstoryTestProject   narrowed for fixtures. Tests only.
+      (default)               full ban list. Eight of thirteen projects.
+      BackstoryGitProject     may start a process, for four read-only queries. Backstory.Git only.
+      BackstoryAgentProject   may start a process, for the configured agent. Backstory.Agent only.
+      BackstoryWrapperProject may start a process, for the command the developer typed. Backstory.Wrapper only.
+      BackstoryWriterProject  may write files. Backstory.Memory only.
+      BackstoryCliProject     may write files and read the clock. Backstory.Cli only.
+      BackstoryUiProject      may listen on loopback and read the clock. Backstory.Ui only.
+      BackstoryTestProject    narrowed for fixtures. Tests only.
+
+    Week 4 adds two of these, which is the most any week has added, so it is worth being
+    exact about why they are separate. Principle VI permits three executions and each is
+    confined differently: Git may run four named subcommands and nothing else; the agent
+    runs one profile the developer configured in advance; the wrapper runs the argument
+    vector they just typed. Merging any pair would mean one list where three guarantees
+    used to be, and the widest of them would win.
 
     BanNarrowingTests asserts these stay narrow, because a ban list that widens
     quietly is worse than no ban list: it reads like a guarantee and is not one.
@@ -26,6 +35,8 @@
 
   <PropertyGroup>
     <BackstoryBannedSymbolsFile Condition="'$(BackstoryGitProject)' == 'true'">BannedSymbols.Git.txt</BackstoryBannedSymbolsFile>
+    <BackstoryBannedSymbolsFile Condition="'$(BackstoryAgentProject)' == 'true'">BannedSymbols.Agent.txt</BackstoryBannedSymbolsFile>
+    <BackstoryBannedSymbolsFile Condition="'$(BackstoryWrapperProject)' == 'true'">BannedSymbols.Wrapper.txt</BackstoryBannedSymbolsFile>
     <BackstoryBannedSymbolsFile Condition="'$(BackstoryWriterProject)' == 'true'">BannedSymbols.Writer.txt</BackstoryBannedSymbolsFile>
     <BackstoryBannedSymbolsFile Condition="'$(BackstoryCliProject)' == 'true'">BannedSymbols.Cli.txt</BackstoryBannedSymbolsFile>
     <BackstoryBannedSymbolsFile Condition="'$(BackstoryUiProject)' == 'true'">BannedSymbols.Ui.txt</BackstoryBannedSymbolsFile>

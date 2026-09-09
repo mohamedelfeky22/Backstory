@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using Backstory.Analysis;
 using Backstory.Brief;
+using Backstory.Briefs;
 using Backstory.Cli;
 using Backstory.Domain;
 

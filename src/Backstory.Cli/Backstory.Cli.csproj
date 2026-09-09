@@ -83,6 +83,8 @@
     <ProjectReference Include="..\Backstory.Analysis\Backstory.Analysis.csproj" />
     <ProjectReference Include="..\Backstory.Ui\Backstory.Ui.csproj" />
     <ProjectReference Include="..\Backstory.Domain\Backstory.Domain.csproj" />
+    <ProjectReference Include="..\Backstory.Wrapper\Backstory.Wrapper.csproj" />
+    <ProjectReference Include="..\Backstory.Briefs\Backstory.Briefs.csproj" />
   </ItemGroup>
 
 </Project>

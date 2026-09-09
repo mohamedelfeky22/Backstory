@@ -84,7 +84,8 @@ CREATE TABLE IF NOT EXISTS runs (
     redaction_count  INTEGER NOT NULL,
     started_at       TEXT NOT NULL,
     ended_at         TEXT,                    -- Week 4
-    exit_code        INTEGER,                 -- Week 4
+    outcome          TEXT,                    -- Week 4: completed | failed | stopped | failed_to_start
+    exit_code        INTEGER,                 -- Week 4: null unless the process ran and exited itself
     output_text      TEXT,                    -- Week 4
     diff_text        TEXT,                    -- Week 4
     explanation_text TEXT                     -- Week 4

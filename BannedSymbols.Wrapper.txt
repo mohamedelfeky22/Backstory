@@ -1,0 +1,18 @@
+T:System.Net.Http.HttpClient;Principle III / FR-045: Backstory MUST NOT make any network request. The wrapper runs a command and prints; it never calls anything.
+T:System.Net.Http.HttpMessageHandler;Principle III / FR-045: Backstory MUST NOT make any network request.
+T:System.Net.Sockets.Socket;Principle III / FR-045: Backstory MUST NOT make any network request.
+T:System.Net.Sockets.TcpClient;Principle III / FR-045: Backstory MUST NOT make any network request.
+T:System.Net.WebClient;Principle III / FR-045: Backstory MUST NOT make any network request.
+T:System.Net.WebRequest;Principle III / FR-045: Backstory MUST NOT make any network request.
+T:System.Net.Dns;Principle III / FR-045: Backstory MUST NOT resolve hostnames.
+M:System.IO.File.WriteAllText(System.String,System.String);Principle VI / FR-023: capturing a failure records a case through Backstory.Memory. The wrapper writes nothing itself.
+M:System.IO.File.WriteAllBytes(System.String,System.Byte[]);Principle VI / FR-023: only Memory and Cli may write files.
+M:System.IO.File.AppendAllText(System.String,System.String);Principle VI / FR-023: only Memory and Cli may write files.
+M:System.IO.File.Delete(System.String);Principle VI: Backstory MUST NOT delete files.
+M:System.IO.File.Move(System.String,System.String);Principle VI: Backstory MUST NOT move files.
+M:System.DateTime.get_Now();Principle I: the clock is an input, read once at the delivery edge.
+M:System.DateTime.get_UtcNow();Principle I: the clock is an input, read once at the delivery edge.
+T:System.Random;Principle I: output MUST be deterministic.
+T:System.Activator;Native AOT: no runtime type activation.
+T:System.Net.HttpListener;Principle III / FR-031: only Backstory.Ui may listen. The wrapper prints where to read a case; it never serves one.
+T:System.Net.HttpListenerContext;Principle III / FR-031: only Backstory.Ui may serve requests.

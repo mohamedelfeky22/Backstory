@@ -31,7 +31,11 @@ internal static class ServeCommand
             current = store.History.ListProjects().FirstOrDefault()?.Root;
         }
 
-        var state = new UiState(storePath, current);
+        // Disposed when serving ends, however it ends: every agent this interface started
+        // dies with it (FR-020). Ctrl+C, the lifetime timeout and an exception all land
+        // here, because `using` runs on the way out of the method rather than on the happy
+        // path only.
+        using var state = new UiState(storePath, current);
         var router = new Router(host, state);
 
         // ASCII, deliberately. InvariantGlobalization is on and the console codepage is

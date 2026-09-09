@@ -2,17 +2,17 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace Backstory.Cli;
+namespace Backstory.Briefs;
 
 /// <summary>Writes a brief to the project's Backstory directory.</summary>
 /// <remarks>
-/// One of only two places in the program permitted to write a file, and the guard
-/// below is why the permission is safe to grant. A compile-time ban can stop a project
-/// calling <c>File.WriteAllText</c>; it cannot tell one directory from another. FR-036
-/// limits writes to <c>.backstory/</c> and the case store, and only a runtime check
-/// can enforce that.
+/// The one place a brief reaches the disk, and one of the three projects permitted to write
+/// a file at all. The guard below is why that permission is safe to grant: a compile-time
+/// ban can stop a project calling <c>File.WriteAllText</c>; it cannot tell one directory
+/// from another. Writes are limited to <c>.backstory/</c> and the case store, and only a
+/// runtime check can enforce that.
 /// </remarks>
-internal static class BriefWriter
+public static class BriefWriter
 {
     private const string BackstoryDirectory = ".backstory";
 
@@ -20,7 +20,7 @@ internal static class BriefWriter
     /// <exception cref="InvalidOperationException">
     /// The resolved target escaped <c>.backstory/</c>.
     /// </exception>
-    internal static string Write(string projectRoot, string caseId, string markdown)
+    public static string Write(string projectRoot, string caseId, string markdown)
     {
         var root = Path.GetFullPath(projectRoot);
         var briefs = Path.Combine(root, BackstoryDirectory, "briefs");
@@ -65,7 +65,7 @@ internal static class BriefWriter
     /// near-identical files. It also keeps the output deterministic, which a
     /// timestamp or a GUID would not.
     /// </remarks>
-    internal static string CaseId(string signature)
+    public static string CaseId(string signature)
     {
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(signature));
         return Convert.ToHexString(hash)[..12].ToLower(CultureInfo.InvariantCulture);

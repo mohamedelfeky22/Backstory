@@ -116,13 +116,38 @@ public sealed class ExitCodeTests : IDisposable
     }
 
     /// <summary>2 — the invocation itself was wrong.</summary>
-    [Theory]
-    [InlineData("no-such-verb")]
-    [InlineData("analyze")]
-    public void AUsageErrorExitsTwo(string verb)
+    [Fact]
+    public void AUsageErrorExitsTwo()
     {
         // "analyze" alone has no input and no project: usage, not a failed analysis.
-        Assert.Equal(2, Run(verb));
+        Assert.Equal(2, Run("analyze"));
+    }
+
+    /// <summary>
+    /// A leading word Backstory does not know is a command to run, not a bad verb.
+    /// </summary>
+    /// <remarks>
+    /// <b>This changed when the wrapper arrived, and the change is inherent.</b> Section 4.2
+    /// spells the wrapper `bst dotnet test`, so any leading token that is not a flag or one
+    /// of Backstory's own verbs is the developer's program — there is no way to tell "you
+    /// typed a verb wrong" from "run this" without a list of every program on the machine.
+    /// <para>
+    /// So it is run, it is not found, and the exit code is 127: the same answer a shell
+    /// gives, which is what a script checking <c>$?</c> already knows how to read. A
+    /// mistyped <i>option</i> is still a usage error, because an option is unambiguously
+    /// Backstory's.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void AnUnknownLeadingWordIsRunAsACommandAndReportsThatItIsMissing()
+    {
+        Assert.Equal(127, Program.Main(["definitely-not-a-real-command-4f2a"]));
+    }
+
+    [Fact]
+    public void AMistypedOptionIsStillAUsageError()
+    {
+        Assert.Equal(2, Program.Main(["--projekt", "."]));
     }
 
     /// <summary>A project root that cannot be used is a usage error, not an empty result.</summary>
@@ -161,6 +186,50 @@ public sealed class ExitCodeTests : IDisposable
         var usage = Run("analyze");
 
         Assert.Equal(3, new[] { resolved, nothing, usage }.Distinct().Count());
+    }
+
+    /// <summary>
+    /// The wrapper's exit code is the wrapped command's, not Backstory's.
+    /// </summary>
+    /// <remarks>
+    /// The three codes above are Backstory's own, for `analyze`. `bst &lt;command&gt;` has no
+    /// codes of its own at all: whatever the developer's command returned is what the
+    /// developer's script sees. A wrapper that returned 0 for a failing build, or 2 because
+    /// it could not analyse the output, would break CI in a way nobody would look for here.
+    /// </remarks>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(7)]
+    public void WrappingPassesTheCommandsExitCodeThrough(int code)
+    {
+        var command = OperatingSystem.IsWindows()
+            ? new[] { "powershell", "-NoProfile", "-Command", $"exit {code}" }
+            : ["/bin/sh", "-c", $"exit {code}"];
+
+        // Backstory's own flags come first and `--` ends them: everything after belongs to
+        // the developer's command. Put --no-memory after it and it would be passed to
+        // PowerShell, which is exactly the behaviour FR-044 requires and exactly the wrong
+        // thing here.
+        //
+        // Memory is off because Main uses the developer's real store by default, which is
+        // the hazard StoreIsolationTests exists to prevent.
+        Assert.Equal(code, Program.Main(["--no-memory", "--", .. command]));
+    }
+
+    /// <summary>A successful wrapped command is invisible: nothing is captured or written.</summary>
+    [Fact]
+    public void WrappingASuccessfulCommandLeavesNothingBehind()
+    {
+        var command = OperatingSystem.IsWindows()
+            ? new[] { "powershell", "-NoProfile", "-Command", "Write-Output 'fine'" }
+            : ["/bin/sh", "-c", "echo fine"];
+
+        Assert.Equal(0, Program.Main(["--no-memory", "--", .. command]));
+
+        // Nothing was written into the project, because nothing failed.
+        Assert.False(Directory.Exists(Path.Combine(_root, ".backstory")));
     }
 
     /// <summary>The codes the contract documents are the codes the program returns.</summary>

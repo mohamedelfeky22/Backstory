@@ -97,6 +97,65 @@ public sealed class RenderSafetyTests
     }
 
     /// <summary>
+    /// Agent output is captured text, and the raw toggle does not become an exception.
+    /// </summary>
+    /// <remarks>
+    /// Week 4 adds a return path the earlier weeks did not have: text arriving from a
+    /// program that was itself given a brief full of the developer's code. It is not more
+    /// trustworthy than a pasted stack trace — an agent can quote a hostile line back, or
+    /// print one of its own — and the raw view is where the temptation to "just show what
+    /// it wrote" is strongest.
+    /// <para>
+    /// Both views go through <c>text.js</c>: the rows through
+    /// <c>withRedactionChips</c>, so a secret in agent output renders as a chip rather
+    /// than a gap, and the raw stream through <c>el</c>, which assigns
+    /// <c>textContent</c>.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void AgentOutputRendersAsTextInBothViews()
+    {
+        var activity = Encoding.UTF8.GetString(StaticAssets.Read("/render/activity.js")!);
+
+        Assert.Contains("from \"./text.js\"", activity, StringComparison.Ordinal);
+        Assert.Contains("withRedactionChips", activity, StringComparison.Ordinal);
+
+        // The raw view builds a node through the same module rather than setting markup.
+        Assert.Contains("el(\"pre\", \"activity-raw\", text)", activity, StringComparison.Ordinal);
+
+        var run = Encoding.UTF8.GetString(StaticAssets.Read("/run.js")!);
+
+        Assert.Contains("renderActivity", run, StringComparison.Ordinal);
+        Assert.DoesNotContain("textContent = update", run, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The solution view renders three untrusted things, and all three go through text.js.
+    /// </summary>
+    /// <remarks>
+    /// The diff came from Git, the explanation came from a program that was handed the
+    /// developer's source, and the paths came out of a stack trace. None of them is safer
+    /// than a pasted error, and the explanation is the most tempting of the three to drop
+    /// straight into the page because it reads like prose written for a person.
+    /// </remarks>
+    [Fact]
+    public void TheSolutionViewRendersEverythingThroughTheOneModule()
+    {
+        var solution = Encoding.UTF8.GetString(StaticAssets.Read("/solution.js")!);
+
+        Assert.Contains("from \"./render/text.js\"", solution, StringComparison.Ordinal);
+
+        // The explanation and the changed path both carry redaction chips, so a secret in
+        // either renders as a visible marker rather than as a gap (FR-029).
+        Assert.Contains("withRedactionChips(solution.explanation", solution, StringComparison.Ordinal);
+        Assert.Contains("withRedactionChips(file.path", solution, StringComparison.Ordinal);
+
+        // The diff goes through the renderer the analysis view already uses, rather than
+        // being pasted in as text with markup in it.
+        Assert.Contains("renderDiff(file.diff)", solution, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// The highlighter emits nodes, not a string of spans.
     /// </summary>
     /// <remarks>

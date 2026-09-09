@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!--
+      The third project permitted to start a process, and it is a different
+      capability from the agent's: the agent runs a profile the developer configured
+      once, this runs the argument vector they typed just now. Both are legitimate
+      and neither should be able to reach the other's job, which is why this is its
+      own project with its own list rather than a class inside Backstory.Agent.
+
+      Keeping it out of Backstory.Cli matters for the same reason: the CLI is the
+      largest delivery project and the one most likely to grow a convenience.
+    -->
+    <BackstoryWrapperProject>true</BackstoryWrapperProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Backstory.Domain\Backstory.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

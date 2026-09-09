@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!--
+      The second project permitted to start a process, and the first that runs
+      something Backstory did not choose. Principle V names the configured agent
+      subprocess; BannedSymbols.Agent.txt keeps every other ban in force, including
+      the whole outbound network list — an agent is a program, never an endpoint.
+    -->
+    <BackstoryAgentProject>true</BackstoryAgentProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Backstory.Domain\Backstory.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

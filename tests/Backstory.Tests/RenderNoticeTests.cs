@@ -64,6 +64,34 @@ public sealed class RenderNoticeTests
         }
     }
 
+    /// <summary>
+    /// <b>Every kind of absence in a solution has a place on screen too.</b>
+    /// </summary>
+    /// <remarks>
+    /// The same rule as the caps above, applied to the result of a run. A
+    /// <see cref="SolutionNoticeKind"/> the front end does not place falls through to the
+    /// safety net at the bottom of the page — visible, and in the wrong place, which is a
+    /// bug worth failing for.
+    /// <para>
+    /// Placed in <c>solution.js</c> rather than <c>notices.js</c> because these are things
+    /// a <i>run</i> did not produce, not caps the analysis hit while reading a repository.
+    /// One shared table would put "the agent wrote no explanation" beside "the source
+    /// window was too large", and the two belong on different parts of different screens.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void EverySolutionNoticeKindHasSomewhereToBeRendered()
+    {
+        var solution = Module("/solution.js");
+
+        foreach (var kind in WireNames<SolutionNoticeKind>())
+        {
+            Assert.True(solution.Contains($"\"{kind}\"", StringComparison.Ordinal),
+                $"SolutionNoticeKind {kind} is not placed in solution.js, so it would render "
+                + "at the bottom of the page rather than where the missing content would have been.");
+        }
+    }
+
     /// <summary>Every unresolved frame states its reason in words a developer reads.</summary>
     /// <remarks>
     /// A frame with no path and no explanation is the hole Principle VII exists to rule

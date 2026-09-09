@@ -21,14 +21,34 @@
 
 <header class="chrome">
   <button id="project-button" class="project" type="button">Choose a project</button>
+  <button id="agent-button" class="project" type="button" hidden>No agent</button>
   <span id="privacy" class="privacy" title="Nothing has left this machine.">Local only</span>
 </header>
 
 <main id="screen"></main>
 
+<!--
+  The pinned action, and the exact text it would send.
+
+  FR-008 wants the estimate on the action and the brief readable before it is taken;
+  FR-050 forbids a modal anywhere in the main flow. So the preview is a disclosure on
+  the same surface as the button — open it, read it, close it, and nothing has been
+  sent either way. One click sends.
+-->
 <footer id="pinned" class="pinned" hidden>
-  <button id="copy-brief" type="button">Copy brief</button>
-  <span id="pinned-note" class="muted"></span>
+  <pre id="preview" class="preview" hidden></pre>
+  <div class="pinned-row">
+    <button id="copy-brief" type="button">Copy brief</button>
+    <!--
+      FR-013: the brief is copyable *whether or not* an agent is configured. With one
+      configured the primary action sends, so this is how a developer hands the same brief
+      to something else without removing their agent to do it. Hidden only when the primary
+      action is already Copy brief, where it would be the same button twice.
+    -->
+    <button id="copy-also" class="ghost" type="button" hidden>Copy brief</button>
+    <button id="preview-toggle" class="ghost" type="button">Show what would be sent</button>
+    <span id="pinned-note" class="muted"></span>
+  </div>
 </footer>
 
 <script type="module" src="/app.js"></script>

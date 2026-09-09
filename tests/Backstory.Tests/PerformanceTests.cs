@@ -39,7 +39,24 @@ public sealed class PerformanceTests(ITestOutputHelper output) : IDisposable
     private readonly string _root = Path.Combine(
         Path.GetTempPath(), "backstory-perf-" + Guid.NewGuid().ToString("N"));
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    /// <summary>
+    /// Tolerant, because not every test in this class builds a repository.
+    /// </summary>
+    /// <remarks>
+    /// The retention-bound tests measure a buffer and never touch the filesystem, so the
+    /// fixture directory does not exist for them. Deleting it unconditionally made a passing
+    /// test fail in teardown, which is a confusing way to learn nothing.
+    /// </remarks>
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+        catch (Exception ex) when (ex is DirectoryNotFoundException or IOException or UnauthorizedAccessException)
+        {
+        }
+    }
 
     /// <summary>
     /// Builds a nested tree. Nesting matters: a flat directory of 5,000 files is an
@@ -161,5 +178,63 @@ public sealed class PerformanceTests(ITestOutputHelper output) : IDisposable
         Assert.True(
             stopwatch.ElapsedMilliseconds < 250,
             $"1,000 lookups took {stopwatch.ElapsedMilliseconds} ms; lookup should not scale with project size");
+    }
+
+    /// <summary>
+    /// A runaway agent cannot move the memory number (SC-016).
+    /// </summary>
+    /// <remarks>
+    /// Idle memory under 200 MB is a release criterion, and an agent can print without
+    /// limit — a model looping over a file, a tool dumping a binary. The 2 MB retention
+    /// bound of FR-017 is what keeps that from becoming Backstory's problem, so this feeds
+    /// far more than the bound through the buffer and measures what is actually held.
+    /// <para>
+    /// Measured on the buffer rather than on a live run, deliberately: the developer's agent
+    /// is the developer's process and its cost is theirs. What must stay bounded is
+    /// <b>Backstory's</b> share, which is exactly this object.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void ARunawayAgentsOutputStaysInsideTheRetentionBound()
+    {
+        var buffer = new Backstory.Agent.OutputBuffer();
+        var chunk = new string('x', 64 * 1024);
+
+        // 32 MB through a 2 MB buffer.
+        for (var i = 0; i < 512; i++)
+        {
+            buffer.Append(chunk);
+        }
+
+        var held = buffer.Snapshot();
+
+        output.WriteLine($"appended {512 * chunk.Length / (1024 * 1024)} MB, holding {held.Length / (1024 * 1024)} MB");
+
+        Assert.Equal(Backstory.Agent.OutputBuffer.MaxRetainedChars, held.Length);
+        Assert.True(buffer.DroppedChars > 0, "nothing was dropped, so the bound never fired");
+
+        // And the poll is told what it missed rather than silently resynced.
+        Assert.True(buffer.Read(0).DroppedBytes > 0);
+    }
+
+    /// <summary>
+    /// The run record never carries more than was held in memory.
+    /// </summary>
+    /// <remarks>
+    /// The store outlives the run and sits in the developer's home directory. Writing more
+    /// to it than was ever in memory would mean a second, unbounded copy of exactly the
+    /// thing the bound exists to limit.
+    /// </remarks>
+    [Fact]
+    public void WhatReachesTheStoreIsBoundedByWhatWasHeld()
+    {
+        var buffer = new Backstory.Agent.OutputBuffer();
+
+        for (var i = 0; i < 100; i++)
+        {
+            buffer.Append(new string('y', 64 * 1024));
+        }
+
+        Assert.True(buffer.Snapshot().Length <= Backstory.Agent.OutputBuffer.MaxRetainedChars);
     }
 }

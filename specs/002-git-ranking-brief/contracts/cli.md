@@ -33,6 +33,11 @@ Unchanged from Week 1. stdout carries the analysis, or the brief under `--brief`
 | `1` | Ran correctly; nothing resolved |
 | `2` | Usage error, unreadable project, or I/O failure |
 
+**These are `analyze`'s codes.** `bst <command>` — the wrapper added in Week 4 (feature 004) — has
+none of its own: it returns whatever the developer's command returned, or `127` when that command
+cannot be started. See [feature 004's wrapper contract](../../004-agent-loop/contracts/wrapper.md),
+which also records why `bst no-such-verb` is now a missing command rather than a usage error.
+
 **A failure to read Git or the store is not exit 2.** Both degrade: the analysis completes, the
 missing evidence is named, and the exit code still reflects whether frames resolved. A developer
 whose repository is mid-rebase should still get their stack trace resolved.
@@ -44,8 +49,14 @@ Binding on `Backstory.Git`, and the reason that project exists.
 **Allowlisted subcommands — nothing else may be invoked:**
 
 ```
-rev-parse    blame    log    diff
+rev-parse    blame    log    diff    status
 ```
+
+`status` was added in Week 4 (feature 004), and the addition is recorded rather than absorbed: a
+file the agent *created* has nothing to diff against, so an untracked path is invisible to every
+other query on this list, and FR-025 of that feature says every changed file appears in the
+solution. It is read-only, and Principle VI permits read-only Git queries without naming a number —
+but the allowlist exists so that growing it is a decision somebody takes.
 
 **Every invocation:**
 

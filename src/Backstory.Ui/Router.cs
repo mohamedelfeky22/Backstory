@@ -71,6 +71,21 @@ public sealed class Router(LocalHost host, UiState state)
         "/api/analyze" => ("POST", r => _state.Analyze.Run(RequestBody.Read(r))),
         "/api/cases" => ("GET", r => _state.Cases.List(r.QueryString["limit"])),
         "/api/brief" => ("POST", r => _state.Brief.Compose(RequestBody.Read(r))),
+        "/api/agent" when method == "POST" => ("POST", r => _state.Agent.Save(RequestBody.Read(r))),
+        "/api/agent" when method == "DELETE" => ("DELETE", _ => _state.Agent.Remove()),
+        "/api/agent" => ("GET", _ => _state.Agent.Read()),
+        "/api/run" => ("POST", r => _state.Run.Start(RequestBody.Read(r))),
+        _ when path.EndsWith("/stop", StringComparison.Ordinal)
+            && path.StartsWith("/api/run/", StringComparison.Ordinal) => ("POST", _ => _state.Run.Stop(path)),
+        _ when path.EndsWith("/solution", StringComparison.Ordinal)
+            && path.StartsWith("/api/run/", StringComparison.Ordinal) => ("GET", _ => _state.Run.Solution(path)),
+        _ when path.EndsWith("/sent", StringComparison.Ordinal)
+            && path.StartsWith("/api/run/", StringComparison.Ordinal) => ("GET", _ => _state.Run.Sent(path)),
+        _ when path.EndsWith("/follow-up", StringComparison.Ordinal)
+            && path.StartsWith("/api/run/", StringComparison.Ordinal) => ("POST", r => _state.Run.FollowUp(path, RequestBody.Read(r))),
+        _ when path.EndsWith("/solved", StringComparison.Ordinal)
+            && path.StartsWith("/api/cases/", StringComparison.Ordinal) => ("POST", _ => _state.Solve.Solve(path)),
+        _ when path.StartsWith("/api/run/", StringComparison.Ordinal) => ("GET", r => _state.Run.Poll(path, r.QueryString["from"])),
         _ when path.StartsWith("/api/cases/", StringComparison.Ordinal) => ("GET", _ => _state.Cases.One(path)),
         _ => (string.Empty, null),
     };
@@ -124,6 +139,16 @@ public sealed class Router(LocalHost host, UiState state)
             $"127.0.0.1:{_host.Port}",
             method,
             requiresToken);
+
+        if (outcome == GuardOutcome.Allowed)
+        {
+            // Every admitted request counts as attention, which is what HostLifetime's
+            // own docstring says and what Week 4 relies on: a developer watching a run
+            // polls several times a second, and a host that only counted the dedicated
+            // heartbeat would be measuring the wrong thing. A refused request does not
+            // count — otherwise anything on the machine could keep the host alive.
+            _host.Lifetime.Beat();
+        }
 
         var response = outcome switch
         {

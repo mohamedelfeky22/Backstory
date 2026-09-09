@@ -32,6 +32,15 @@ namespace Backstory.Domain;
 [JsonSerializable(typeof(IReadOnlyList<CodeWindow>))]
 [JsonSerializable(typeof(IReadOnlyList<GitEvidence>))]
 [JsonSerializable(typeof(IReadOnlyList<Suspect>))]
+
+// Week 4. The agent profile is stored as JSON in projects.agent_profile_json, and the
+// run and solution documents are served to the interface. Declared here for the same
+// reason as the evidence payloads above: under AOT the reflection-based overloads
+// throw, and a profile that silently failed to serialise would leave a developer's
+// configured agent quietly forgotten between sessions.
+[JsonSerializable(typeof(AgentProfile))]
+[JsonSerializable(typeof(RunRecord))]
+[JsonSerializable(typeof(SolutionDocument))]
 public sealed partial class AnalysisJsonContext : JsonSerializerContext
 {
 }

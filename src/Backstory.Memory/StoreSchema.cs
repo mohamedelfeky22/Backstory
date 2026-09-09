@@ -77,6 +77,7 @@ internal static class StoreSchema
             redaction_count  INTEGER NOT NULL,
             started_at       TEXT NOT NULL,
             ended_at         TEXT,
+            outcome          TEXT,
             exit_code        INTEGER,
             output_text      TEXT,
             diff_text        TEXT,
@@ -100,6 +101,7 @@ internal static class StoreSchema
         }
 
         AddLastUsedAt(connection);
+        AddRunOutcome(connection);
 
         using var version = connection.CreateCommand();
         version.CommandText = "INSERT OR IGNORE INTO schema_meta(key, value) VALUES ('version', $v);";
@@ -140,6 +142,43 @@ internal static class StoreSchema
 
         using var add = connection.CreateCommand();
         add.CommandText = "ALTER TABLE projects ADD COLUMN last_used_at TEXT;";
+        add.ExecuteNonQuery();
+    }
+
+    /// <summary>
+    /// Adds <c>runs.outcome</c> to a store created before Week 4.
+    /// </summary>
+    /// <remarks>
+    /// Week 2 wrote the <c>runs</c> table against this week's need and got most of it
+    /// right. What it could not foresee is that a run has four endings and only one of
+    /// them has an exit code: a command that never started, a run the developer stopped,
+    /// and a run the host exited under all leave <c>exit_code</c> null, and the interface
+    /// has to tell them apart (FR-022).
+    /// <para>
+    /// Encoding them as sentinel exit codes was the alternative. It would make the store
+    /// lie to a developer reading it with a SQLite client — <c>-1</c> means something
+    /// specific on their machine, and it would not be this.
+    /// </para>
+    /// <para>
+    /// Same shape as <see cref="AddLastUsedAt"/>, for the same reason: a store on disk
+    /// from an earlier week needs the column added rather than declared, and the failure
+    /// should be readable because the file is a developer's own history.
+    /// </para>
+    /// </remarks>
+    private static void AddRunOutcome(SqliteConnection connection)
+    {
+        using (var columns = connection.CreateCommand())
+        {
+            columns.CommandText = "SELECT COUNT(*) FROM pragma_table_info('runs') WHERE name = 'outcome';";
+
+            if (Convert.ToInt64(columns.ExecuteScalar() ?? 0L) > 0)
+            {
+                return;
+            }
+        }
+
+        using var add = connection.CreateCommand();
+        add.CommandText = "ALTER TABLE runs ADD COLUMN outcome TEXT;";
         add.ExecuteNonQuery();
     }
 }

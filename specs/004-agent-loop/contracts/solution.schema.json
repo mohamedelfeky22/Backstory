@@ -1,0 +1,143 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://backstory.local/schemas/solution-output.schema.json",
+  "title": "Backstory solution document",
+  "description": "What one finished run is shown as. Derived from the run record and the working tree; never a second store of the truth. Wire values are snake_case and are a contract: adding a property means editing this file in the same change.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "case_id",
+    "run",
+    "summary",
+    "changed_files",
+    "explanation",
+    "notices"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "description": "Bumped when a property is removed or its meaning changes."
+    },
+    "case_id": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The case this run belongs to. The analysis is fetched separately and is not restated here."
+    },
+    "run": {
+      "$ref": "#/$defs/run"
+    },
+    "summary": {
+      "type": "string",
+      "maxLength": 300,
+      "description": "One line: what was wrong and what was done. Composed by Backstory from facts it holds - the error type, the outcome, the count of changed files. Never from the agent's prose, which would require the inference Principle I forbids."
+    },
+    "changed_files": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/changed_file" },
+      "description": "Files that differ between the snapshot taken before the run and the one taken after. Empty is a legitimate result and renders as a statement, not an empty diff. These are changes DURING the run: Backstory cannot distinguish an edit the developer made while watching, and does not guess."
+    },
+    "explanation": {
+      "type": ["string", "null"],
+      "maxLength": 20000,
+      "description": "The trailing portion of the agent's own output, extracted positionally and capped. Null when there was nothing to extract. Untrusted captured text: rendered as text, and carried inside the boundary if it reaches a later brief."
+    },
+    "notices": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/notice" },
+      "description": "Every absence, stated where the content would have been."
+    }
+  },
+  "$defs": {
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "agent_label",
+        "outcome",
+        "exit_code",
+        "started_at",
+        "ended_at",
+        "estimated_tokens",
+        "redaction_count",
+        "dropped_bytes"
+      ],
+      "properties": {
+        "id": { "type": "integer", "minimum": 1 },
+        "agent_label": {
+          "type": "string",
+          "description": "The developer's own label for the agent, as configured."
+        },
+        "outcome": {
+          "enum": ["completed", "failed", "stopped", "failed_to_start"],
+          "description": "Four endings, and only one of them has an exit code. This is why runs.outcome exists as a column rather than being inferred from a null."
+        },
+        "exit_code": {
+          "type": ["integer", "null"],
+          "description": "Null unless the process ran and exited on its own."
+        },
+        "started_at": { "type": "string", "format": "date-time" },
+        "ended_at": { "type": ["string", "null"], "format": "date-time" },
+        "estimated_tokens": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "What was shown to the developer before sending."
+        },
+        "redaction_count": { "type": "integer", "minimum": 0 },
+        "dropped_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Output discarded from the 2 MB retention buffer. Non-zero means a notice is present."
+        }
+      }
+    },
+    "changed_file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "absolute_path", "is_new", "lines_added", "lines_removed", "diff"],
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Relative to the project root, for display."
+        },
+        "absolute_path": {
+          "type": "string",
+          "description": "For opening in the developer's editor."
+        },
+        "is_new": {
+          "type": "boolean",
+          "description": "Created during the run. Invisible to git diff alone, which is why the Git allowlist gains status."
+        },
+        "lines_added": { "type": "integer", "minimum": 0 },
+        "lines_removed": { "type": "integer", "minimum": 0 },
+        "diff": {
+          "type": ["string", "null"],
+          "description": "Unified diff text, read from the working tree. Null when the change could not be rendered - a binary file, or one too large - in which case a notice says so. Captured text: never markup."
+        }
+      }
+    },
+    "notice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "message"],
+      "properties": {
+        "kind": {
+          "enum": [
+            "output_dropped",
+            "no_changes",
+            "no_explanation",
+            "diff_unavailable",
+            "diff_too_large",
+            "changed_outside_project",
+            "run_incomplete"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "description": "A sentence a developer can act on. Never a stack trace, never a raw exception message."
+        }
+      }
+    }
+  }
+}

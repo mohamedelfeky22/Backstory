@@ -1,5 +1,7 @@
+using System.Globalization;
 using Backstory.Analysis;
 using Backstory.Brief;
+using Backstory.Briefs;
 using Backstory.Resolution;
 
 namespace Backstory.Cli;
@@ -51,6 +53,11 @@ internal static class Program
             Console.Error.WriteLine($"backstory: {options.Error}");
             WriteUsage();
             return ExitUsage;
+        }
+
+        if (options.IsWrapping)
+        {
+            return RunWrapped(options);
         }
 
         if (options.Serve)
@@ -121,6 +128,103 @@ internal static class Program
             Console.Error.WriteLine("hint: --project must point at the root of the project the error came from.");
             return ExitUsage;
         }
+    }
+
+    /// <summary>
+    /// `bst &lt;command&gt;` — the second input mode of Build Spec Section 4.2.
+    /// </summary>
+    /// <remarks>
+    /// <b>Invisible when the command succeeds.</b> Output and exit code pass through
+    /// untouched, nothing is captured, and the case store is not opened — which is what
+    /// makes this safe to put in front of a command somebody runs fifty times a day.
+    /// <para>
+    /// <b>On failure it captures, analyses, and prints where to read the case.</b> It
+    /// starts nothing: not the interface, not a browser. Section 4.2's "opened in
+    /// Backstory" is a printed line, because a command-scoped process must not leave a
+    /// longer-lived one behind — Principle IV, and the same answer Week 3 gave when it
+    /// declined to open a browser.
+    /// </para>
+    /// <para>
+    /// The exit code is always the command's own. A developer's script that checks it must
+    /// not learn that Backstory was in the way.
+    /// </para>
+    /// </remarks>
+    private static int RunWrapped(CommandLineOptions options)
+    {
+        var command = options.WrappedCommand[0];
+        var args = options.WrappedCommand.Skip(1).ToArray();
+
+        var run = Wrapper.WrappedCommand.Run(
+            command, args, Directory.GetCurrentDirectory(), Console.Out, Console.Error);
+
+        if (!run.Failed)
+        {
+            return run.ExitCode;
+        }
+
+        if (string.IsNullOrWhiteSpace(run.Output))
+        {
+            // It failed silently. There is nothing to analyse and nothing worth recording,
+            // and inventing a case for an empty capture would be a row that explains
+            // nothing.
+            Console.Error.WriteLine($"backstory: exit {run.ExitCode} - nothing was captured to analyse.");
+            return run.ExitCode;
+        }
+
+        try
+        {
+            // The one clock read in this path, at the edge, passed inward.
+            var now = DateTimeOffset.UtcNow;
+
+            var result = AnalysisPipeline.Run(new AnalysisOptions
+            {
+                ProjectRoot = options.ProjectRoot,
+                Input = run.Output,
+                Now = now,
+                Context = options.Context,
+                RecencyWindow = options.RecencyWindow,
+                IncludeGit = !options.NoGit,
+                IncludeMemory = !options.NoMemory,
+                DenyList = ReadDenyList(options.DenyListPath),
+            });
+
+            Report(run, result);
+        }
+        catch (Exception ex) when (ex is ProjectRootException or IOException or UnauthorizedAccessException)
+        {
+            // The command's failure is the developer's problem; Backstory failing to
+            // analyse it is Backstory's, and it must not change the answer they get.
+            Console.Error.WriteLine($"backstory: exit {run.ExitCode} - captured, but not analysed: {ex.Message}");
+        }
+
+        return run.ExitCode;
+    }
+
+    /// <summary>The one line Section 4.2 prints, and nothing more.</summary>
+    private static void Report(Wrapper.CapturedRun run, Domain.AnalysisResult result)
+    {
+        var lines = run.Output.AsSpan().Count('\n') + 1;
+        var note = new System.Text.StringBuilder();
+
+        note.Append(CultureInfo.InvariantCulture, $"exit {run.ExitCode} - captured {lines} lines");
+
+        if (run.Truncated)
+        {
+            note.Append(" (truncated)");
+        }
+
+        if (result.CaseId is { } caseId)
+        {
+            // Where to read it. Backstory prints; it does not launch. The developer starts
+            // the interface themselves if it is not already running.
+            note.Append(CultureInfo.InvariantCulture, $" -> case {caseId}, run `backstory serve` to read it");
+        }
+        else
+        {
+            note.Append(" -> not recorded, so there is nothing to reopen");
+        }
+
+        Console.Error.WriteLine($"backstory: {note}");
     }
 
     /// <summary>

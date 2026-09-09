@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!--
+      Writes a brief to `.backstory/briefs/`, and nothing else. It uses the writer ban
+      list because it needs the file API; it is a project of its own rather than a class
+      inside either delivery project because BOTH need it — the CLI writes a brief when
+      asked for one, and the interface writes one so an agent configured to read a file
+      has a file to read.
+
+      Putting it in Backstory.Ui instead would have meant granting the whole write surface
+      to the project that also holds the listener. Putting it in Backstory.Memory would
+      have meant the case store growing a second responsibility whose name is not "store".
+    -->
+    <BackstoryWriterProject>true</BackstoryWriterProject>
+  </PropertyGroup>
+
+</Project>

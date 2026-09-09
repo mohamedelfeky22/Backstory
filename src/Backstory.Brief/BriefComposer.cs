@@ -81,6 +81,7 @@ public static class BriefComposer
         WriteWhereItFailed(builder, input, detail);
         WriteWhatChanged(builder, input, detail);
         WriteWhatToCheck(builder, input);
+        WriteFollowUp(builder, input);
         WriteSeenBefore(builder, input);
         WriteCapturedOutput(builder, input, detail);
         WriteFooter(builder, input, reductions);
@@ -312,6 +313,26 @@ public static class BriefComposer
         builder.AppendLine();
     }
 
+    /// <summary>The developer's follow-up note, wrapped like any other captured text.</summary>
+    /// <remarks>
+    /// Placed after the evidence and before the captured output, where "what to do next"
+    /// belongs — and inside the boundary, because FR-048 makes the note content rather
+    /// than an instruction to Backstory. Never reduced: it is the shortest section in the
+    /// document and the reason this run exists at all.
+    /// </remarks>
+    private static void WriteFollowUp(StringBuilder builder, BriefInput input)
+    {
+        if (input.FollowUpNote is not { Length: > 0 } note)
+        {
+            return;
+        }
+
+        builder.AppendLine("## The developer's follow-up");
+        builder.AppendLine();
+        builder.Append(UntrustedBlock.Wrap(note));
+        builder.AppendLine();
+    }
+
     private static void WriteSeenBefore(StringBuilder builder, BriefInput input)
     {
         if (input.PriorOccurrence is not { } prior)
@@ -327,9 +348,39 @@ public static class BriefComposer
             + $"{prior.OccurrenceCount} occurrence(s), status `{prior.Status.ToString().ToLowerInvariant()}`.");
         builder.AppendLine();
 
+        // What was changed last time, as a fact: these paths came out of the diff the run
+        // recorded, which Git produced from the working tree. The agent is being told what
+        // happened, not what somebody said happened.
+        if (prior.ChangedFiles.Count > 0)
+        {
+            builder.AppendLine("Files changed when it was fixed:");
+            builder.AppendLine();
+
+            foreach (var path in prior.ChangedFiles)
+            {
+                builder.AppendLine(CultureInfo.InvariantCulture, $"- `{path}`");
+            }
+
+            builder.AppendLine();
+        }
+
         if (prior.Resolution is { Length: > 0 } resolution)
         {
+            builder.AppendLine("What the agent said it did:");
+            builder.AppendLine();
+
+            // The previous agent's own words, and therefore captured text like any other:
+            // inside the boundary, under the standing preamble. An explanation carried
+            // forward from a past run is exactly the kind of text that could be crafted to
+            // read as an instruction to the next one.
             builder.Append(UntrustedBlock.Wrap(resolution));
+            builder.AppendLine();
+        }
+        else if (prior.Status == CaseStatus.Solved)
+        {
+            // Solved, but nothing recorded about how. Saying so beats leaving the agent to
+            // infer that the fix is somewhere it can find.
+            builder.AppendLine("It was marked solved, but no record of what fixed it was kept.");
             builder.AppendLine();
         }
     }

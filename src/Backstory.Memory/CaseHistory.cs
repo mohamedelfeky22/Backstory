@@ -1,3 +1,4 @@
+using Backstory.Domain;
 using Microsoft.Data.Sqlite;
 
 namespace Backstory.Memory;
@@ -190,4 +191,119 @@ public sealed class CaseHistory
             return null;
         }
     }
+
+    /// <summary>
+    /// One run, by its id, scoped to the project.
+    /// </summary>
+    /// <remarks>
+    /// This is what makes Principle VII's click-through record possible: <b>"the privacy
+    /// state MUST be visible at all times, with a click-through record of exactly what was
+    /// sent once a brief leaves the machine."</b> The store has kept <c>brief_text</c> since
+    /// Week 2 and nothing could reach it, which satisfied the principle in the database and
+    /// not in the product.
+    /// <para>
+    /// Scoped to the project like every other query here: a run id from another codebase is
+    /// absent rather than forbidden, so the caller learns nothing about what exists
+    /// elsewhere.
+    /// </para>
+    /// </remarks>
+    public RunRecord? FindRun(string projectRoot, long runId)
+    {
+        if (_connection is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            using var command = _connection.CreateCommand();
+            command.CommandText = """
+                SELECT r.id, r.case_id, r.agent_label, r.brief_text, r.token_estimate,
+                       r.redaction_count, r.started_at, r.ended_at, r.outcome, r.exit_code,
+                       r.output_text, r.diff_text, r.explanation_text
+                FROM runs r
+                JOIN cases c ON c.id = r.case_id
+                JOIN projects p ON p.id = c.project_id
+                WHERE p.root_path = $root AND r.id = $id
+                """;
+            command.Parameters.AddWithValue("$root", StoredValue.Normalise(projectRoot));
+            command.Parameters.AddWithValue("$id", runId);
+
+            using var reader = command.ExecuteReader();
+
+            return reader.Read() ? Read(reader) : null;
+        }
+        catch (SqliteException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Every run recorded against one case, oldest first.</summary>
+    /// <remarks>
+    /// Oldest first because a case's runs are a sequence — an attempt, a follow-up,
+    /// another follow-up — and reading them in the order they happened is the only order
+    /// that makes sense of a follow-up at all.
+    /// <para>
+    /// This is what makes Principle VII's click-through record possible: the brief text
+    /// of every run is here, so a developer can check what left the machine against what
+    /// they were shown before it did.
+    /// </para>
+    /// </remarks>
+    public IReadOnlyList<RunRecord> ListRunsForCase(string projectRoot, long caseId)
+    {
+        if (_connection is null)
+        {
+            return [];
+        }
+
+        try
+        {
+            using var command = _connection.CreateCommand();
+            command.CommandText = """
+                SELECT r.id, r.case_id, r.agent_label, r.brief_text, r.token_estimate,
+                       r.redaction_count, r.started_at, r.ended_at, r.outcome, r.exit_code,
+                       r.output_text, r.diff_text, r.explanation_text
+                FROM runs r
+                JOIN cases c ON c.id = r.case_id
+                JOIN projects p ON p.id = c.project_id
+                WHERE p.root_path = $root AND c.id = $id
+                ORDER BY r.id ASC
+                """;
+            command.Parameters.AddWithValue("$root", StoredValue.Normalise(projectRoot));
+            command.Parameters.AddWithValue("$id", caseId);
+
+            var runs = new List<RunRecord>();
+            using var reader = command.ExecuteReader();
+
+            while (reader.Read())
+            {
+                runs.Add(Read(reader));
+            }
+
+            return runs;
+        }
+        catch (SqliteException)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>One row of the runs table, in the column order both queries above select.</summary>
+    private static RunRecord Read(SqliteDataReader reader) => new()
+    {
+        Id = reader.GetInt64(0),
+        CaseId = reader.GetInt64(1),
+        AgentLabel = reader.IsDBNull(2) ? null : reader.GetString(2),
+        BriefText = reader.GetString(3),
+        EstimatedTokens = reader.GetInt32(4),
+        RedactionCount = reader.GetInt32(5),
+        StartedAt = StoredValue.ParseInstant(reader.GetString(6)),
+        EndedAt = reader.IsDBNull(7) ? null : StoredValue.ParseInstant(reader.GetString(7)),
+        Outcome = reader.IsDBNull(8) ? null : StoredValue.ParseOutcome(reader.GetString(8)),
+        ExitCode = reader.IsDBNull(9) ? null : reader.GetInt32(9),
+        OutputText = reader.IsDBNull(10) ? null : reader.GetString(10),
+        DiffText = reader.IsDBNull(11) ? null : reader.GetString(11),
+        ExplanationText = reader.IsDBNull(12) ? null : reader.GetString(12),
+    };
 }

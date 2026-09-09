@@ -46,4 +46,32 @@ internal static CaseStatus ParseStatus(string text) => text switch
     "discarded" => CaseStatus.Discarded,
     _ => CaseStatus.New,
 };
+
+/// <summary>
+/// The wire name of a run's outcome, written verbatim into <c>runs.outcome</c>.
+/// </summary>
+/// <remarks>
+/// Spelled out rather than taken from <c>ToString()</c>, because the stored value is a
+/// contract: <c>store-schema.sql</c> names these four, a developer may query them with
+/// any SQLite client, and renaming the enum member should not silently rewrite what a
+/// year of history means. The same reason JSON property names are mapped rather than
+/// inferred.
+/// </remarks>
+internal static string Wire(RunOutcome outcome) => outcome switch
+{
+    RunOutcome.Completed => "completed",
+    RunOutcome.Failed => "failed",
+    RunOutcome.Stopped => "stopped",
+    RunOutcome.FailedToStart => "failed_to_start",
+    _ => "failed",
+};
+
+internal static RunOutcome? ParseOutcome(string? text) => text switch
+{
+    "completed" => RunOutcome.Completed,
+    "failed" => RunOutcome.Failed,
+    "stopped" => RunOutcome.Stopped,
+    "failed_to_start" => RunOutcome.FailedToStart,
+    _ => null,
+};
 }

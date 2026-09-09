@@ -26,6 +26,8 @@ public static class StaticAssets
         ["/app.js"] = "wwwroot/app.js",
         ["/input.js"] = "wwwroot/input.js",
         ["/chooser.js"] = "wwwroot/chooser.js",
+        ["/run.js"] = "wwwroot/run.js",
+        ["/solution.js"] = "wwwroot/solution.js",
         ["/render/text.js"] = "wwwroot/render/text.js",
         ["/render/analysis.js"] = "wwwroot/render/analysis.js",
         ["/render/suspects.js"] = "wwwroot/render/suspects.js",
@@ -36,6 +38,8 @@ public static class StaticAssets
         ["/render/roots.js"] = "wwwroot/render/roots.js",
         ["/render/openin.js"] = "wwwroot/render/openin.js",
         ["/render/highlight.js"] = "wwwroot/render/highlight.js",
+        ["/render/activity.js"] = "wwwroot/render/activity.js",
+        ["/render/agent.js"] = "wwwroot/render/agent.js",
     };
 
     /// <summary>Every path the interface may serve. Used by the tests to check they all exist.</summary>

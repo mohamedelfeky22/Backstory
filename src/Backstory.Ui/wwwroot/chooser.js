@@ -14,7 +14,7 @@
 import { el, box } from "./render/text.js";
 
 export function renderChooser(startAt) {
-  import("./app.js").then(({ show, api, setProject, showInput, analyse, state }) => {
+  import("./app.js").then(({ show, api, setProject, showInput, analyse, state, askAboutAgent, shouldAskAboutAgent }) => {
     const page = box("div", "chooser");
     page.appendChild(el("h1", null, "Choose your project folder"));
 
@@ -139,17 +139,27 @@ export function renderChooser(startAt) {
             project.is_git_working_tree ? "git working tree" : "not a git repository",
           ].join(" · ");
 
-          showInput();
-
-          const note = el("p", "detected", detected);
-          document.getElementById("screen").prepend(note);
-
           // The paste is still in hand, so the developer who switched projects to make it
           // resolve does not have to paste it again. This is the half of "no restart" that
           // is actually felt: choose the right folder and the analysis is simply there.
           if (state.lastText) {
+            showInput();
             analyse(state.lastText);
+            return;
           }
+
+          // Section 3.1's second question, asked once and skippable. It comes after the
+          // folder because the folder is what the product needs; an agent is what it can
+          // use. A developer who has answered before goes straight to the paste area.
+          if (shouldAskAboutAgent()) {
+            askAboutAgent({ firstRun: true });
+            return;
+          }
+
+          showInput();
+
+          const note = el("p", "detected", detected);
+          document.getElementById("screen").prepend(note);
         })
         .catch((error) => {
           // FR-005: say why, on this screen, and let another folder be chosen.

@@ -36,22 +36,33 @@ public sealed class BanNarrowingTests
     }
 
     /// <summary>
-    /// Principle VI permits read-only Git queries. It does not permit the capability
-    /// to run anything to spread through the codebase.
+    /// Principle VI permits three executions. It does not permit the capability to run
+    /// anything to spread through the codebase.
     /// </summary>
+    /// <remarks>
+    /// Three projects from Week 4, and they are separate on purpose. Each is confined
+    /// differently: <c>Backstory.Git</c> may run four named subcommands and nothing else;
+    /// <c>Backstory.Agent</c> runs one profile the developer configured in advance;
+    /// <c>Backstory.Wrapper</c> runs the argument vector they just typed. Merging any
+    /// pair would leave one list where three guarantees used to be, and the widest of
+    /// them would win.
+    /// </remarks>
     [Fact]
-    public void OnlyTheGitProjectStartsProcesses()
+    public void OnlyThreeProjectsStartProcesses()
     {
+        string[] permitted = ["Backstory.Git", "Backstory.Agent", "Backstory.Wrapper"];
+
         var offenders = SourceFiles()
-            .Where(f => f.Project != "Backstory.Git")
+            .Where(f => !permitted.Contains(f.Project))
             .Where(f => f.Text.Contains("System.Diagnostics.Process", StringComparison.Ordinal)
                      || f.Text.Contains("ProcessStartInfo", StringComparison.Ordinal))
             .Select(f => $"{f.Project}/{f.File}")
             .ToList();
 
         Assert.True(offenders.Count == 0,
-            "process execution outside Backstory.Git: " + string.Join(", ", offenders) +
-            ". Principle VI permits read-only git queries, confined to one project on purpose.");
+            "process execution outside the three confined projects: " + string.Join(", ", offenders) +
+            ". Principle VI names read-only git queries and the agent subprocess; the wrapper runs " +
+            "only what the developer typed. Nothing else may start anything.");
     }
 
     /// <summary>
@@ -85,22 +96,34 @@ public sealed class BanNarrowingTests
     }
 
     /// <summary>
-    /// Principle VI forbids writing to the user's source files. Only the two projects
-    /// that own a location Backstory may write to are permitted the API at all.
+    /// Principle VI forbids writing to the user's source files. Only the projects that
+    /// own a location Backstory may write to are permitted the API at all.
     /// </summary>
+    /// <remarks>
+    /// Three from Week 4, and the third is the smallest grant of the set:
+    /// <c>Backstory.Briefs</c> writes a brief to <c>.backstory/briefs/</c> and does nothing
+    /// else. It exists because both delivery projects need that one file written — the CLI
+    /// when asked for a brief, the interface so an agent configured to read a file has one —
+    /// and the alternative was granting the whole write surface to the project that also
+    /// holds the listener.
+    /// <para>
+    /// A compile-time ban cannot tell one directory from another, which is why
+    /// <c>BriefWriter</c> carries a runtime path guard as well.
+    /// </para>
+    /// </remarks>
     [Fact]
-    public void OnlyMemoryAndCliWriteFiles()
+    public void OnlyTheWriterProjectsWriteFiles()
     {
         string[] writers = ["File.WriteAllText", "File.WriteAllBytes", "File.AppendAllText", "new StreamWriter"];
 
         var offenders = SourceFiles()
-            .Where(f => f.Project is not ("Backstory.Memory" or "Backstory.Cli"))
+            .Where(f => f.Project is not ("Backstory.Memory" or "Backstory.Cli" or "Backstory.Briefs"))
             .Where(f => writers.Any(w => f.Text.Contains(w, StringComparison.Ordinal)))
             .Select(f => $"{f.Project}/{f.File}")
             .ToList();
 
         Assert.True(offenders.Count == 0,
-            "file writes outside Backstory.Memory and Backstory.Cli: " + string.Join(", ", offenders));
+            "file writes outside the writer projects: " + string.Join(", ", offenders));
     }
 
     /// <summary>
@@ -110,6 +133,8 @@ public sealed class BanNarrowingTests
     /// </summary>
     [Theory]
     [InlineData("BannedSymbols.Git.txt")]
+    [InlineData("BannedSymbols.Agent.txt")]
+    [InlineData("BannedSymbols.Wrapper.txt")]
     [InlineData("BannedSymbols.Writer.txt")]
     [InlineData("BannedSymbols.Cli.txt")]
     [InlineData("BannedSymbols.Ui.txt")]
@@ -125,15 +150,21 @@ public sealed class BanNarrowingTests
     }
 
     /// <summary>
-    /// Only Backstory.Git relaxes the process ban; the other two narrowed lists must
-    /// still carry it.
+    /// Only the three execution lists relax the process ban; every other shipping list
+    /// must still carry it.
     /// </summary>
+    /// <remarks>
+    /// <c>BannedSymbols.Tests.txt</c> is not in this theory and never was: the Git
+    /// fixtures build real repositories by running real Git, so the test project has
+    /// relaxed this since Week 2. It ships nothing, and <see cref="OnlyThreeProjectsStartProcesses"/>
+    /// scans <c>src</c> alone for that reason.
+    /// </remarks>
     [Theory]
     [InlineData("BannedSymbols.Writer.txt")]
     [InlineData("BannedSymbols.Cli.txt")]
     [InlineData("BannedSymbols.Ui.txt")]
     [InlineData("BannedSymbols.txt")]
-    public void OnlyTheGitListRelaxesProcess(string listName)
+    public void OnlyTheExecutionListsRelaxProcess(string listName)
     {
         var list = File.ReadAllText(Path.Combine(TestPaths.RepositoryRoot, listName));
 
@@ -141,22 +172,66 @@ public sealed class BanNarrowingTests
     }
 
     /// <summary>
+    /// The two Week 4 lists relax <c>Process</c> and nothing else.
+    /// </summary>
+    /// <remarks>
+    /// The failure this catches is somebody copying a list, deleting the line that was
+    /// in the way, and losing four unrelated guarantees with it. The file-write ban is
+    /// the one that matters most here: the agent edits code, and Backstory does not.
+    /// </remarks>
+    [Theory]
+    [InlineData("BannedSymbols.Agent.txt")]
+    [InlineData("BannedSymbols.Wrapper.txt")]
+    public void TheExecutionListsRelaxProcessAndNothingElse(string listName)
+    {
+        var list = File.ReadAllText(Path.Combine(TestPaths.RepositoryRoot, listName));
+
+        Assert.DoesNotContain("System.Diagnostics.Process", list, StringComparison.Ordinal);
+
+        foreach (var banned in new[]
+                 {
+                     "System.Net.Http.HttpClient",
+                     "System.Net.Sockets.Socket",
+                     "System.Net.WebRequest",
+                     "System.Net.Dns",
+                     "System.Net.HttpListener",
+                     "System.IO.File.WriteAllText",
+                     "System.IO.File.Delete",
+                     "System.DateTime.get_UtcNow",
+                     "System.Random",
+                     "System.Activator",
+                 })
+        {
+            Assert.True(list.Contains(banned, StringComparison.Ordinal),
+                $"{listName} no longer bans {banned}. It relaxes process execution and nothing else.");
+        }
+    }
+
+    /// <summary>
     /// The default list still applies to every project that did not opt out, so the
     /// narrowing cannot be achieved by accidentally opting everything in.
     /// </summary>
     [Fact]
-    public void AtMostFourProjectsOptOutOfTheDefaultBans()
+    public void ExactlySevenProjectsOptOutOfTheDefaultBans()
     {
+        string[] markers =
+        [
+            "BackstoryGitProject",
+            "BackstoryAgentProject",
+            "BackstoryWrapperProject",
+            "BackstoryWriterProject",
+            "BackstoryCliProject",
+            "BackstoryUiProject",
+        ];
+
         var optedOut = Directory
             .EnumerateFiles(Src, "*.csproj", SearchOption.AllDirectories)
             .Select(File.ReadAllText)
-            .Count(text => text.Contains("BackstoryGitProject", StringComparison.Ordinal)
-                        || text.Contains("BackstoryWriterProject", StringComparison.Ordinal)
-                        || text.Contains("BackstoryCliProject", StringComparison.Ordinal)
-                        || text.Contains("BackstoryUiProject", StringComparison.Ordinal));
+            .Count(text => markers.Any(m => text.Contains(m, StringComparison.Ordinal)));
 
-        Assert.True(optedOut == 4,
-            $"{optedOut} projects opt out of the default ban list; exactly 4 should (Git, Memory, Cli, Ui).");
+        Assert.True(optedOut == 7,
+            $"{optedOut} projects opt out of the default ban list; exactly 7 should " +
+            "(Git, Agent, Wrapper, Memory, Briefs, Cli, Ui).");
     }
 
     /// <summary>
@@ -177,6 +252,8 @@ public sealed class BanNarrowingTests
     [Theory]
     [InlineData("BannedSymbols.txt")]
     [InlineData("BannedSymbols.Git.txt")]
+    [InlineData("BannedSymbols.Agent.txt")]
+    [InlineData("BannedSymbols.Wrapper.txt")]
     [InlineData("BannedSymbols.Writer.txt")]
     [InlineData("BannedSymbols.Cli.txt")]
     [InlineData("BannedSymbols.Tests.txt")]

@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <!-- Fixtures must create files on disk, so tests use a narrowed ban list
@@ -45,6 +45,9 @@
     <ProjectReference Include="..\..\src\Backstory.Git\Backstory.Git.csproj" />
     <ProjectReference Include="..\..\src\Backstory.Memory\Backstory.Memory.csproj" />
     <ProjectReference Include="..\..\src\Backstory.Ui\Backstory.Ui.csproj" />
+    <ProjectReference Include="..\..\src\Backstory.Agent\Backstory.Agent.csproj" />
+    <ProjectReference Include="..\..\src\Backstory.Wrapper\Backstory.Wrapper.csproj" />
+    <ProjectReference Include="..\..\src\Backstory.Briefs\Backstory.Briefs.csproj" />
   </ItemGroup>
 
 </Project>

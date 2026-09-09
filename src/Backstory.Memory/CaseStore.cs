@@ -31,6 +31,9 @@ public sealed class CaseStore : IDisposable
     /// <summary>The same store, read for a person: projects, recent cases, pasted text.</summary>
     public CaseHistory History { get; }
 
+    /// <summary>The same store, written for an agent: the profile, and what each run did.</summary>
+    public RunStore Runs { get; }
+
     /// <summary>Opens, or records why it could not be opened.</summary>
     public CaseStore(string databasePath)
     {
@@ -86,6 +89,7 @@ public sealed class CaseStore : IDisposable
         }
 
         History = new CaseHistory(_connection);
+        Runs = new RunStore(_connection);
     }
 
     /// <summary>The default store location: one file per user, spanning projects.</summary>
@@ -109,51 +113,14 @@ public sealed class CaseStore : IDisposable
     /// <remarks>
     /// Scoped to the project (FR-019). A recall from somebody else's codebase would be
     /// worse than no recall at all.
+    /// <para>
+    /// The work lives in <see cref="PriorLookup"/>: recalling what happened before is a
+    /// different responsibility from recording what is happening now, and it grew a second
+    /// query in Week 4 to answer "what fixed it".
+    /// </para>
     /// </remarks>
-    public PriorOccurrence? FindPrior(string projectRoot, ErrorSignature signature)
-    {
-        if (_connection is null)
-        {
-            return null;
-        }
-
-        try
-        {
-            using var command = _connection.CreateCommand();
-            command.CommandText = """
-                SELECT c.id, MIN(c.created_at), MAX(c.created_at), COUNT(*),
-                       (SELECT status FROM cases s
-                        WHERE s.project_id = c.project_id AND s.signature = c.signature
-                        ORDER BY CASE s.status WHEN 'solved' THEN 0 ELSE 1 END, s.created_at DESC
-                        LIMIT 1)
-                FROM cases c
-                JOIN projects p ON p.id = c.project_id
-                WHERE p.root_path = $root AND c.signature = $signature
-                GROUP BY c.project_id, c.signature
-                """;
-            command.Parameters.AddWithValue("$root", StoredValue.Normalise(projectRoot));
-            command.Parameters.AddWithValue("$signature", signature.Value);
-
-            using var reader = command.ExecuteReader();
-            if (!reader.Read())
-            {
-                return null;
-            }
-
-            return new PriorOccurrence
-            {
-                CaseId = reader.GetInt64(0),
-                FirstSeenAt = StoredValue.ParseInstant(reader.GetString(1)),
-                LastSeenAt = StoredValue.ParseInstant(reader.GetString(2)),
-                OccurrenceCount = reader.GetInt32(3),
-                Status = StoredValue.ParseStatus(reader.IsDBNull(4) ? "new" : reader.GetString(4)),
-            };
-        }
-        catch (SqliteException)
-        {
-            return null;
-        }
-    }
+    public PriorOccurrence? FindPrior(string projectRoot, ErrorSignature signature) =>
+        PriorLookup.Find(_connection, projectRoot, signature);
 
     /// <summary>Records a case, returning its identifier.</summary>
     public long? Record(CaseRecord record)
@@ -301,33 +268,47 @@ public sealed class CaseStore : IDisposable
 
     /// <summary>Records the brief that was produced for a case.</summary>
     /// <remarks>
-    /// The agent columns stay null until Week 4 supplies a run's output, diff and
-    /// explanation. The row exists now so that arriving is an update rather than a
-    /// migration against a store holding real history.
+    /// The CLI's brief is written but never sent to anything, so it has no agent, no
+    /// ending, and no output. <see cref="Runs"/> is the interface's version, which does.
     /// </remarks>
     public void RecordRun(long caseId, string briefText, int tokenEstimate, int redactionCount, DateTimeOffset at)
+        => Runs.Start(caseId, agentLabel: null, briefText, tokenEstimate, redactionCount, at);
+
+    /// <summary>Marks one case solved, by id, within one project.</summary>
+    /// <remarks>
+    /// Beside the signature-matching overload rather than replacing it. The CLI's
+    /// <c>--mark-solved</c> means "this error is fixed", which is every case carrying the
+    /// signature; a developer looking at one case on screen means that case. Both are
+    /// right, and they are different questions.
+    /// <para>
+    /// Scoped by project for the same reason every other query here is: a case id from
+    /// another codebase must not be reachable.
+    /// </para>
+    /// </remarks>
+    public bool MarkSolved(string projectRoot, long caseId, DateTimeOffset at)
     {
         if (_connection is null)
         {
-            return;
+            return false;
         }
 
         try
         {
             using var command = _connection.CreateCommand();
             command.CommandText = """
-                INSERT INTO runs (case_id, brief_text, token_estimate, redaction_count, started_at)
-                VALUES ($case, $brief, $tokens, $redactions, $at);
+                UPDATE cases SET status = 'solved', solved_at = $at
+                 WHERE id = $id
+                   AND project_id = (SELECT id FROM projects WHERE root_path = $root);
                 """;
-            command.Parameters.AddWithValue("$case", caseId);
-            command.Parameters.AddWithValue("$brief", briefText);
-            command.Parameters.AddWithValue("$tokens", tokenEstimate);
-            command.Parameters.AddWithValue("$redactions", redactionCount);
             command.Parameters.AddWithValue("$at", StoredValue.Format(at));
-            command.ExecuteNonQuery();
+            command.Parameters.AddWithValue("$id", caseId);
+            command.Parameters.AddWithValue("$root", StoredValue.Normalise(projectRoot));
+
+            return command.ExecuteNonQuery() > 0;
         }
         catch (SqliteException)
         {
+            return false;
         }
     }
 

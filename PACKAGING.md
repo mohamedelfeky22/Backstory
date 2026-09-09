@@ -7,14 +7,17 @@ documentation.
 ## What ships
 
 ```
-backstory.exe     6.5 MB   Native AOT, win-x64, self-contained
-e_sqlite3.dll     2.0 MB   the SQLite engine
+backstory.exe     6.9 MB   Native AOT, win-x64, self-contained
+e_sqlite3.dll     1.9 MB   the SQLite engine
                   ────────
-                  8.5 MB
+                  8.8 MB
 ```
 
 **Two files, not one.** `dotnet publish -c Release -r win-x64` produces exactly these; no
 `.pdb`, no loose `wwwroot/`, no runtime install, nothing to configure.
+
+Week 4 added 0.4 MB to the executable: the agent runner, the wrapper, the solution view and the
+third screen. Three new projects, and none of them brought a dependency — the growth is code.
 
 ### Why two, when the constitution says one binary
 
@@ -75,6 +78,28 @@ The manifest states `asInvoker` explicitly rather than inheriting it, so no
 installer-detection heuristic can promote the process. It also declares `longPathAware`,
 because Backstory resolves paths a stack trace handed it in repositories it did not lay
 out, where 260 characters is not a limit anyone respected.
+
+### The agent's process tree is held by a job object — on Windows
+
+Week 4 runs the developer's agent as a child process, and AC-10 requires that stopping it takes the
+whole tree with it inside a second. Two mechanisms, and they fail differently:
+
+| Mechanism | Covers | Does not cover |
+|---|---|---|
+| `Process.Kill(entireProcessTree: true)` | Stop, and a graceful close | Backstory being **killed** — nobody is left to walk the tree |
+| A job object with kill-on-close | Both, including a hard kill | Anything but Windows |
+
+Backstory uses both. The job object is what makes "no orphan" a guarantee rather than a promise, and
+it is Windows-only: `CreateJobObject` with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`, four `DllImport`
+calls with blittable signatures so nothing needs `AllowUnsafeBlocks`.
+
+**Verified by hard-killing Backstory mid-run**: `Stop-Process -Force` on the host, and a grandchild
+two levels down died with it.
+
+**On any other platform this is weaker**, and that is a real gap rather than a solved problem. The
+fallback is the parent-driven kill alone, which covers Stop and does not cover Backstory being
+killed. A Unix implementation would use a process group and a signal to its negated id; it is the
+first thing to write when another platform ships. Feature 004's research R3 records the reasoning.
 
 ### Port selection
 

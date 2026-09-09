@@ -42,7 +42,7 @@ public sealed class AnalyzeHandler(UiState state)
             using var document = JsonDocument.Parse(body);
             text = document.RootElement.TryGetProperty("text", out var value) ? value.GetString() : null;
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
             return HandlerResponse.Error(400, "that request was not readable.");
         }

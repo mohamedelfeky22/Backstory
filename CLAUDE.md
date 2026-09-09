@@ -29,15 +29,27 @@ These are constitutional. Do not work around them; amend the constitution instea
   compile time. Verifiable by packet capture (AC-14).
 - **No writes to user source.** Only the agent edits code, under its own approval flow. The write
   surface — `File.WriteAllText`, `File.Delete` and the rest — is banned everywhere except
-  `Backstory.Memory` (the case store) and `Backstory.Cli` (`.backstory/briefs/`). Those two own
-  the only locations Backstory may write to, and a test asserts nothing appears anywhere else.
-- **Process execution is confined to `Backstory.Git`.** `System.Diagnostics.Process` is banned in
-  every other project, and `Backstory.Git` routes every use through `GitCommand`: an allowlist of
-  four read-only subcommands (`rev-parse`, `blame`, `log`, `diff`), arguments as an array and
-  never a shell, hooks disabled, `GIT_OPTIONAL_LOCKS=0` so a read cannot take the index lock, a
-  5-second timeout and a 1 MB output cap. Principle VI permits read-only Git queries; it does not
-  permit the capability to run things to spread. The agent subprocess arrives in Week 4 and will
-  be a second, equally confined exception.
+  `Backstory.Memory` (the case store), `Backstory.Briefs` (`.backstory/briefs/`, and nothing
+  else) and `Backstory.Cli`. Those three own the only locations Backstory may write to, and a
+  test asserts nothing appears anywhere else. A compile-time ban cannot tell one directory from
+  another, so `BriefWriter` carries a runtime path guard as well.
+- **Process execution is confined to three projects.** `System.Diagnostics.Process` is banned in
+  every other one. Each of the three is confined differently, and merging any pair would leave one
+  list where three guarantees used to be:
+  - **`Backstory.Git`** routes every use through `GitCommand`: an allowlist of five read-only
+    subcommands (`rev-parse`, `blame`, `log`, `diff`, `status`), arguments as an array and never a
+    shell, hooks disabled, `GIT_OPTIONAL_LOCKS=0` so a read cannot take the index lock, a 5-second
+    timeout and a 1 MB output cap. `status` joined the list in Week 4 because a file the agent
+    *created* is invisible to `git diff` — adding to that allowlist is a decision somebody takes,
+    not a line somebody adds.
+  - **`Backstory.Agent`** runs the one profile the developer configured, through `AgentProcess`:
+    argument array, never a shell, no argument added or inferred, no timeout, and a Stop that kills
+    the whole tree inside a second.
+  - **`Backstory.Wrapper`** runs the argument vector the developer just typed, once — never chosen,
+    never modified, never retried, never followed by a second command.
+
+  Principle VI permits read-only Git queries and the agent subprocess; it does not permit the
+  capability to run things to spread.
 - **Redaction cannot be switched off.** There is no flag, env var, or build tag that disables
   secret masking. Principle VIII admits no exception, so the codebase offers no bypass to misuse.
 - **No daemon.** Nothing runs when the app is closed. The CLI wrapper lives for one command.
@@ -54,7 +66,7 @@ These are constitutional. Do not work around them; amend the constitution instea
 The API bans are enforced by `Microsoft.CodeAnalysis.BannedApiAnalyzers`, promoted to build
 errors. A violation fails the build, not a review.
 
-`BannedSymbols.txt` is the default list; four projects use a **narrowed** one, selected in
+`BannedSymbols.txt` is the default list; six projects use a **narrowed** one, selected in
 `Directory.Build.targets` (not `.props`, which is imported before the project body and so cannot
 see the project's own properties):
 
@@ -62,9 +74,16 @@ see the project's own properties):
 |---|---|---|---|
 | `BannedSymbols.txt` | everything else | — | network, listening, process, file writes, clock, reflection |
 | `BannedSymbols.Git.txt` | `Backstory.Git` | `Process` | network, listening, file writes, clock, reflection |
-| `BannedSymbols.Writer.txt` | `Backstory.Memory` | file writes | network, listening, process, clock, reflection |
+| `BannedSymbols.Agent.txt` | `Backstory.Agent` | `Process` | network, listening, file writes, clock, reflection |
+| `BannedSymbols.Wrapper.txt` | `Backstory.Wrapper` | `Process` | network, listening, file writes, clock, reflection |
+| `BannedSymbols.Writer.txt` | `Backstory.Memory`, `Backstory.Briefs` | file writes | network, listening, process, clock, reflection |
 | `BannedSymbols.Cli.txt` | `Backstory.Cli` | file writes, clock | network, listening, process, reflection |
 | `BannedSymbols.Ui.txt` | `Backstory.Ui` | `HttpListener`, clock | outbound network, process, file writes, reflection |
+
+The three process lists are identical files with different projects attached, which is the point:
+three projects may start something, none may write a file, none may dial out, and each does one
+job. `Backstory.Agent` in particular still bans every outbound type — an agent is a program, never
+an endpoint, and a request to a model server on this machine is a request.
 
 Week 3 **tightened** the guarantee it narrowed: `HttpListener` was absent from the default list
 entirely, so nothing stopped any project opening a socket — the research spike compiled clean. It
@@ -133,7 +152,7 @@ keeps the rule intact; changing it needs an amendment, not a delivery-layer conv
 Storage is SQLite, a single inspectable file per user spanning projects, scoped by
 `projects.root_path`. Git access is by read-only query through `GitCommand`, never by parsing
 `.git` by hand — Git's on-disk format is Git's business, and reimplementing blame would be a
-second product. Three screens (Input, Analysis, Solution — the third is Week 4), dark by default,
+second product. Three screens (Input, Analysis, Solution), dark by default,
 no modal dialogs in the main flow, analysis as one scrollable page rather than tabs.
 
 **The screen renders the analysis document as published.** `POST /api/analyze` returns the same
@@ -166,18 +185,27 @@ nothing is referenced. There is no linter to configure and no rule to remember.
 ```
 Backstory.Cli ─┐
   delivery     │
-               ├─► Backstory.Analysis ──► Backstory.Resolution ┐
+  + wrapper    ├─► Backstory.Analysis ──► Backstory.Resolution ┐
 Backstory.Ui ──┘       orchestration           resolver        │
   delivery                  ├──► Backstory.Parsing ────────────┤
   host, endpoints,          │       parser — pure, no I/O      │
-  embedded front end        ├──► Backstory.Git ────────────────┤
-                            │       the only process spawner   ├──► Backstory.Domain
-                            ├──► Backstory.Ranking ────────────┤        domain
-                            │       pure scoring, no I/O       │
-                            ├──► Backstory.Memory ─────────────┤
+  embedded front end,       ├──► Backstory.Git ────────────────┤
+  the run surface           │       read-only git queries      │
+                            ├──► Backstory.Ranking ────────────┤
+                            │       pure scoring, no I/O       ├──► Backstory.Domain
+                            ├──► Backstory.Memory ─────────────┤        domain
                             │       SQLite case store          │
-                            └──► Backstory.Brief ──────────────┘
-                                    markdown composition
+                            └──► Backstory.Brief ──────────────┤
+                                    markdown composition       │
+                                                               │
+Backstory.Agent ───────────────────────────────────────────────┤
+  runs the configured agent, streams and classifies its output │
+                                                               │
+Backstory.Wrapper ─────────────────────────────────────────────┤
+  runs the command the developer typed, once                   │
+                                                               │
+Backstory.Briefs ──────────────────────────────────────────────┘
+  writes .backstory/briefs/, and nothing else
 ```
 
 | Layer | Project | References | Must never |
@@ -185,12 +213,15 @@ Backstory.Ui ──┘       orchestration           resolver        │
 | **Domain** | `Backstory.Domain` | nothing | touch I/O, flags, or formatting |
 | **Parser** | `Backstory.Parsing` | Domain | touch the filesystem, network, or clock |
 | **Resolver** | `Backstory.Resolution` | Domain | know about CLI options or output format |
-| **Git** | `Backstory.Git` | Domain | run anything but the four read-only queries, or write |
+| **Git** | `Backstory.Git` | Domain | run anything but the five read-only queries, or write |
 | **Ranking** | `Backstory.Ranking` | Domain | do I/O, or score anything it cannot name a signal for |
 | **Memory** | `Backstory.Memory` | Domain | throw on a failure the analysis can survive without |
 | **Brief** | `Backstory.Brief` | Domain | read files, or emit captured text outside a fence |
+| **Briefs** | `Backstory.Briefs` | nothing | write anywhere but `.backstory/`, checked at run time as well as compile time |
+| **Agent** | `Backstory.Agent` | Domain | add, reorder or infer an argument; reason about output; write a file; open a connection |
+| **Wrapper** | `Backstory.Wrapper` | Domain | choose, modify, retry or follow a command; use a shell |
 | **Orchestration** | `Backstory.Analysis` | Domain, Parsing, Resolution, Git, Ranking, Memory | contain business rules of its own |
-| **Delivery** | `Backstory.Ui` | Analysis, Memory, Brief | analyse anything itself, or answer a caller the guard did not admit |
+| **Delivery** | `Backstory.Ui` | Analysis, Agent, Git, Memory, Brief, Briefs | analyse anything itself, or answer a caller the guard did not admit |
 | **Delivery** | `Backstory.Cli` | all of the above | be referenced by anything inner |
 
 `Backstory.Brief` is referenced by `Backstory.Cli` rather than by `Backstory.Analysis`: a brief

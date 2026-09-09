@@ -51,7 +51,7 @@ public sealed class BriefHandler(UiState state)
                 text = store.History.FindCaseInput(root, caseId);
             }
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
             return HandlerResponse.Error(400, "that request was not readable.");
         }
@@ -74,10 +74,13 @@ public sealed class BriefHandler(UiState state)
                 Now = now,
                 IncludeGit = true,
 
-                // The brief is composed from an analysis the developer is already
-                // looking at. Recording a second case for the same paste would inflate
-                // the occurrence count for pressing a button.
-                IncludeMemory = false,
+                // Read history, write nothing. Composing a brief for an analysis the
+                // developer is already looking at must not record a second case — but it
+                // must still recall what fixed this error last time, because the brief is
+                // where that reaches the agent (FR-034).
+                IncludeMemory = true,
+                RecordCase = false,
+                StorePath = _state.StorePath,
             });
 
             var brief = BriefComposer.Compose(new BriefInput

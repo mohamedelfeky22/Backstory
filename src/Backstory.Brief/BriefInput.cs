@@ -19,6 +19,21 @@ public sealed record BriefInput
 
     /// <summary>A prior occurrence of this error, when the store knows of one.</summary>
     public PriorOccurrence? PriorOccurrence { get; init; }
+
+    /// <summary>
+    /// The developer's note when they hand the case back to the agent.
+    /// </summary>
+    /// <remarks>
+    /// <b>Content, not configuration</b> (FR-048). It is wrapped in the untrusted block
+    /// like everything else the brief carries, and it cannot alter the standing preamble.
+    /// <para>
+    /// The risk is not the developer. It is that a note pasted from an issue tracker, a
+    /// chat message or a colleague's bug report becomes a way to edit the instructions at
+    /// the top of every future brief — and the preamble is the one part of this document
+    /// that is never reduced and never user-editable.
+    /// </para>
+    /// </remarks>
+    public string? FollowUpNote { get; init; }
 }
 
 /// <summary>
